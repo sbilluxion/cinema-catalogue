@@ -9,30 +9,33 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"os"
-	"time"
 
+	"cinema-catalogue/internal/config"
 	"cinema-catalogue/internal/movies"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/joho/godotenv"
 )
 
 func main() {
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
-		log.Fatal("переменная окружения DATABASE_URL не задана")
-	}
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Fatalf("something gone wrong while reading .env: %v", err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	cfg, err := config.Load()
+
+	if err != nil {
+		log.Fatalf("cannot .load config: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), cfg.DBConnectTimeout)
 	defer cancel()
 
-	pool, err := pgxpool.New(ctx, dsn)
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Fatalf("создание пула подключений: %v", err)
 	}
@@ -46,8 +49,8 @@ func main() {
 	api := router.Group("/api")
 	movies.NewHandler(movies.NewRepo(pool)).Register(api)
 
-	log.Printf("сервер запущен на :%s", port)
-	if err := router.Run(":" + port); err != nil {
+	log.Printf("сервер запущен на :%s", cfg.Port)
+	if err := router.Run(":" + cfg.Port); err != nil {
 		log.Fatalf("сервер остановлен: %v", err)
 	}
 }
