@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,6 +28,8 @@ func NewHandler(repo *Repo) *Handler {
 func (h *Handler) Register(rg *gin.RouterGroup) {
 	rg.GET("/movies", h.list)
 	rg.POST("/movies", h.create)
+	rg.GET("/genres", h.genres)
+	rg.DELETE("/movies/:id", h.delete)
 }
 
 // GET /api/movies?genre=&status=&q=&sort=
@@ -130,10 +133,45 @@ func (h *Handler) create(c *gin.Context) {
 	c.JSON(http.StatusCreated, m)
 }
 
+func (h *Handler) genres(ctx *gin.Context) {
+	ctx.JSON(http.StatusOK, gin.H{"items": Genres, "count": len(Genres)})
+}
+
+func (h *Handler) delete(ctx *gin.Context) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+
+	if err != nil {
+		respondValidationDelete(ctx, err)
+		return
+	} else if id <= 0 {
+		respondValidationDelete(ctx, fmt.Errorf("wrong id: %d", id))
+		return
+	}
+
+	err = h.repo.Delete(ctx.Request.Context(), id)
+
+	if errors.Is(err, ErrNotFound) {
+		respondNotFound(ctx)
+		return
+	} else if err != nil {
+		respondInternal(ctx, err)
+		return
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{"deleted": true})
+}
+
 func respondValidation(c *gin.Context, fields FieldErrors) {
 	c.JSON(http.StatusBadRequest, gin.H{
 		"error":  "validation_error",
 		"fields": fields,
+	})
+}
+
+func respondValidationDelete(ctx *gin.Context, err error) {
+	ctx.JSON(http.StatusBadRequest, gin.H{
+		"error":   "validation_error",
+		"message": err,
 	})
 }
 
@@ -143,5 +181,12 @@ func respondInternal(c *gin.Context, err error) {
 	c.JSON(http.StatusInternalServerError, gin.H{
 		"error":   "internal_error",
 		"message": "внутренняя ошибка сервера",
+	})
+}
+
+func respondNotFound(ctx *gin.Context) {
+	ctx.JSON(http.StatusNotFound, gin.H{
+		"error":   "not_found",
+		"message": "фильм не найден",
 	})
 }
