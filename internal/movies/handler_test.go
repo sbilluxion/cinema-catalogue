@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -95,4 +96,27 @@ func TestListRejectsBadParams(t *testing.T) {
 			fieldErrors(t, rec)
 		})
 	}
+}
+
+func TestGetGenres(t *testing.T) {
+	t.Run("default case", func(t *testing.T) {
+		rec := doRequest(t, newTestRouter(), http.MethodGet, "/api/genres", "")
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status: %d, expected: %d", rec.Code, http.StatusOK)
+		}
+
+		var response struct {
+			Items []string `json:"items"`
+			Count int      `json:"count"`
+		}
+
+		if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+			t.Fatalf("cannot parse JSON: %v, body: %s", err, rec.Body.Bytes())
+		}
+
+		if !slices.Equal(Genres, response.Items) || response.Count != len(Genres) {
+			t.Fatalf(`wrong genres list: "items": %v, "count": %d`, response.Items, response.Count)
+		}
+	})
 }

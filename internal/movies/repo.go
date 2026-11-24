@@ -120,3 +120,22 @@ func (r *Repo) Create(ctx context.Context, in NewMovie, now time.Time) (Movie, e
 	}
 	return m, nil
 }
+
+func (r *Repo) Delete(ctx context.Context, id int64) error {
+	tag, err := r.pool.Exec(
+		ctx,
+		`DELETE FROM movies
+		WHERE id = $1`,
+		id,
+	)
+
+	if err != nil {
+		return fmt.Errorf("delete movie: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}

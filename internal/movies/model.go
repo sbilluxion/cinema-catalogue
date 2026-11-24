@@ -2,7 +2,10 @@
 // эндпоинтов /api/movies.
 package movies
 
-import "time"
+import (
+	"errors"
+	"time"
+)
 
 // Статусы фильма. В API и в БД хранятся английские коды.
 const (
@@ -61,3 +64,5 @@ type Movie struct {
 	Comment string    `json:"comment"`
 	AddedAt time.Time `json:"added_at"`
 }
+
+var ErrNotFound = errors.New("movie not found")
