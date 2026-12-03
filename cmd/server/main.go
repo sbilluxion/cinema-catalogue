@@ -1,0 +1,56 @@
+// Command server — HTTP-сервер каталога фильмов (Gin + PostgreSQL).
+//
+// Переменные окружения:
+//
+//	DATABASE_URL — строка подключения к PostgreSQL (обязательна), например
+//	               postgres://user:pass@localhost:5432/cinema?sslmode=disable
+//	PORT         — порт HTTP-сервера (по умолчанию 8080)
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"os"
+
+	"cinema-catalogue/internal/config"
+	"cinema-catalogue/internal/movies"
+
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/joho/godotenv"
+)
+
+func main() {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Fatalf("something gone wrong while reading .env: %v", err)
+	}
+
+	cfg, err := config.Load()
+
+	if err != nil {
+		log.Fatalf("cannot .load config: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), cfg.DBConnectTimeout)
+	defer cancel()
+
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("создание пула подключений: %v", err)
+	}
+	defer pool.Close()
+
+	if err := pool.Ping(ctx); err != nil {
+		log.Fatalf("подключение к PostgreSQL: %v", err)
+	}
+
+	router := gin.Default()
+	api := router.Group("/api")
+	movies.NewHandler(movies.NewRepo(pool)).Register(api)
+
+	log.Printf("сервер запущен на :%s", cfg.Port)
+	if err := router.Run(":" + cfg.Port); err != nil {
+		log.Fatalf("сервер остановлен: %v", err)
+	}
+}

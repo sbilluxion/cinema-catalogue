@@ -1,0 +1,141 @@
+package movies
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// Repo — доступ к таблице movies. Все значения от пользователя передаются
+// параметрами ($1, $2, ...), в SQL-строку подставляются только свои константы.
+type Repo struct {
+	pool *pgxpool.Pool
+}
+
+func NewRepo(pool *pgxpool.Pool) *Repo {
+	return &Repo{pool: pool}
+}
+
+// ListParams — уже проверенные параметры выборки.
+type ListParams struct {
+	Genre  string // "" — без фильтра
+	Status string // "" — все статусы
+	Query  string // "" — без поиска по названию
+	Sort   string // "asc" или "desc"
+}
+
+// likeEscaper экранирует символы LIKE, чтобы ввод "%" и "_" искался буквально.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// List возвращает фильмы выборки, отсортированные по пользовательской оценке,
+// и количество фильмов в этой выборке (после фильтров). Фильтрация, поиск и
+// сортировка выполняются в SQL.
+func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
+	var (
+		where []string
+		args  []any
+	)
+
+	if p.Genre != "" {
+		args = append(args, p.Genre)
+		where = append(where, fmt.Sprintf("genre = $%d", len(args)))
+	}
+	if p.Status != "" {
+		args = append(args, p.Status)
+		where = append(where, fmt.Sprintf("status = $%d", len(args)))
+	}
+	if p.Query != "" {
+		args = append(args, "%"+likeEscaper.Replace(p.Query)+"%")
+		where = append(where, fmt.Sprintf(`title ILIKE $%d ESCAPE '\'`, len(args)))
+	}
+
+	// Направление берётся из белого списка, а не из пользовательской строки.
+	direction := "DESC"
+	if p.Sort == "asc" {
+		direction = "ASC"
+	}
+
+	query := `SELECT id, title, genre, year, rating, status, comment, added_at,
+	                 COUNT(*) OVER ()
+	          FROM movies`
+	if len(where) > 0 {
+		query += " WHERE " + strings.Join(where, " AND ")
+	}
+	query += fmt.Sprintf(" ORDER BY rating %s, id %s", direction, direction)
+
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list movies: %w", err)
+	}
+	defer rows.Close()
+
+	items := make([]Movie, 0)
+	total := 0
+	for rows.Next() {
+		var (
+			m        Movie
+			rowCount int64
+		)
+		if err := rows.Scan(&m.ID, &m.Title, &m.Genre, &m.Year, &m.Rating,
+			&m.Status, &m.Comment, &m.AddedAt, &rowCount); err != nil {
+			return nil, 0, fmt.Errorf("scan movie: %w", err)
+		}
+		m.AddedAt = m.AddedAt.UTC()
+		total = int(rowCount)
+		items = append(items, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iterate movies: %w", err)
+	}
+
+	// COUNT(*) OVER () возвращает количество строк в каждой строке результата;
+	// при пустой выборке строк нет, и счётчик правильно равен 0.
+	return items, total, nil
+}
+
+// Create сохраняет фильм и возвращает его с присвоенным id и датой добавления.
+// Дата добавления проставляется сервером в UTC.
+func (r *Repo) Create(ctx context.Context, in NewMovie, now time.Time) (Movie, error) {
+	m := Movie{
+		Title:   in.Title,
+		Genre:   in.Genre,
+		Year:    in.Year,
+		Rating:  in.Rating,
+		Status:  in.Status,
+		Comment: in.Comment,
+		AddedAt: now.UTC(),
+	}
+
+	err := r.pool.QueryRow(ctx,
+		`INSERT INTO movies (title, genre, year, rating, status, comment, added_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)
+		 RETURNING id`,
+		m.Title, m.Genre, m.Year, m.Rating, m.Status, m.Comment, m.AddedAt,
+	).Scan(&m.ID)
+	if err != nil {
+		return Movie{}, fmt.Errorf("insert movie: %w", err)
+	}
+	return m, nil
+}
+
+func (r *Repo) Delete(ctx context.Context, id int64) error {
+	tag, err := r.pool.Exec(
+		ctx,
+		`DELETE FROM movies
+		WHERE id = $1`,
+		id,
+	)
+
+	if err != nil {
+		return fmt.Errorf("delete movie: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
