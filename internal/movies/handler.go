@@ -171,7 +171,7 @@ func respondValidation(c *gin.Context, fields FieldErrors) {
 func respondValidationDelete(ctx *gin.Context, err error) {
 	ctx.JSON(http.StatusBadRequest, gin.H{
 		"error":   "validation_error",
-		"message": err,
+		"message": err.Error(),
 	})
 }
 

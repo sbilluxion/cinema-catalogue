@@ -8,7 +8,7 @@ export interface Movie {
   rating: number;
   status: Status;
   comment: string;
-  added_at: string;
+  created_at: string;
 }
 
 export interface MovieInput {

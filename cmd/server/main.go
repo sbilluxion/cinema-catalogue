@@ -11,7 +11,9 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net/http"
 	"os"
+	"strings"
 
 	"cinema-catalogue/internal/config"
 	"cinema-catalogue/internal/movies"
@@ -29,7 +31,7 @@ func main() {
 	cfg, err := config.Load()
 
 	if err != nil {
-		log.Fatalf("cannot .load config: %v", err)
+		log.Fatalf("cannot load config: %v", err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.DBConnectTimeout)
@@ -48,6 +50,21 @@ func main() {
 	router := gin.Default()
 	api := router.Group("/api")
 	movies.NewHandler(movies.NewRepo(pool)).Register(api)
+
+	router.Static("/assets", "./dist/assets")
+	router.StaticFile("/", "./dist/index.html")
+	router.NoRoute(func(ctx *gin.Context) {
+		if strings.HasPrefix(ctx.Request.URL.Path, "/api/") || ctx.Request.URL.Path == "/api" {
+			ctx.JSON(http.StatusNotFound, gin.H{
+				"error":   "not_found",
+				"message": "страница не найдена",
+			})
+
+			return
+		}
+
+		ctx.File("./dist/index.html")
+	})
 
 	log.Printf("сервер запущен на :%s", cfg.Port)
 	if err := router.Run(":" + cfg.Port); err != nil {

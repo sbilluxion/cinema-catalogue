@@ -62,7 +62,7 @@ type Movie struct {
 	Rating  int       `json:"rating"`
 	Status  string    `json:"status"`
 	Comment string    `json:"comment"`
-	AddedAt time.Time `json:"added_at"`
+	AddedAt time.Time `json:"created_at"`
 }
 
 var ErrNotFound = errors.New("movie not found")

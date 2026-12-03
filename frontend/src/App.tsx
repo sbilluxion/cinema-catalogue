@@ -166,7 +166,7 @@ export default function App() {
     {selected && <Modal title={selected.title} onClose={() => setSelected(null)}>
       <dl><dt>Жанр / год</dt><dd>{selected.genre} · {selected.year}</dd>
         <dt>Оценка / статус</dt><dd>{selected.rating}/10 · {statusName(selected.status)}</dd>
-        <dt>Добавлен</dt><dd><time dateTime={selected.added_at}>{new Date(selected.added_at).toLocaleString('ru-RU')}</time></dd>
+        <dt>Добавлен</dt><dd><time dateTime={selected.created_at}>{new Date(selected.created_at).toLocaleString('ru-RU')}</time></dd>
         <dt>Комментарий</dt><dd className="comment">{selected.comment || 'Без комментария'}</dd></dl>
       <button className="primary" disabled={!genres.length} onClick={() => {
         setEditing(selected); setSelected(null);

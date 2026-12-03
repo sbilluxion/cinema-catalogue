@@ -58,7 +58,7 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 		direction = "ASC"
 	}
 
-	query := `SELECT id, title, genre, year, rating, status, comment, added_at,
+	query := `SELECT id, title, genre, year, rating, status, comment, created_at,
 	                 COUNT(*) OVER ()
 	          FROM movies`
 	if len(where) > 0 {
@@ -110,7 +110,7 @@ func (r *Repo) Create(ctx context.Context, in NewMovie, now time.Time) (Movie, e
 	}
 
 	err := r.pool.QueryRow(ctx,
-		`INSERT INTO movies (title, genre, year, rating, status, comment, added_at)
+		`INSERT INTO movies (title, genre, year, rating, status, comment, created_at)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7)
 		 RETURNING id`,
 		m.Title, m.Genre, m.Year, m.Rating, m.Status, m.Comment, m.AddedAt,
