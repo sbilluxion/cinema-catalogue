@@ -120,3 +120,26 @@ func TestGetGenres(t *testing.T) {
 		}
 	})
 }
+
+const editBody = `{"title":" Матрица ","genre":"фантастика","year":1999,"rating":9,"status":"watched","comment":"Отлично"}`
+
+func TestMovieInputHTTP(t *testing.T) {
+	r := newTestRouter()
+	for _, tc := range []struct{ method, id, body, field string }{
+		{"GET", "0", "", "id"}, {"PUT", "abc", editBody, "id"},
+		{"PUT", "1", "{}", "title"},
+		{"PUT", "1", strings.Replace(editBody, "9,", "7.5,", 1), "year"},
+		{"PUT", "1", strings.Replace(editBody, ":9,", ":11,", 1), "rating"},
+		{"PUT", "1", strings.Replace(editBody, ":9,", ":7.5,", 1), "rating"},
+		{"PUT", "1", editBody + "{}", ""}, {"PUT", "1", "{", ""},
+		{"PUT", "1", `{"created_at":"yesterday"}`, ""},
+	} {
+		rec := doRequest(t, r, tc.method, "/api/movies/"+tc.id, tc.body)
+		if rec.Code != 400 {
+			t.Fatalf("%s: %d", tc.body, rec.Code)
+		}
+		if tc.field != "" && fieldErrors(t, rec)[tc.field] == "" {
+			t.Errorf("нет ошибки %s: %s", tc.field, rec.Body)
+		}
+	}
+}

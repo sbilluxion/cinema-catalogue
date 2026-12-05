@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
@@ -29,6 +30,8 @@ func (h *Handler) Register(rg *gin.RouterGroup) {
 	rg.GET("/movies", h.list)
 	rg.POST("/movies", h.create)
 	rg.GET("/genres", h.genres)
+	rg.GET("/movies/:id", h.getMovie)
+	rg.PUT("/movies/:id", h.updateMovie)
 	rg.DELETE("/movies/:id", h.delete)
 }
 
@@ -189,4 +192,61 @@ func respondNotFound(ctx *gin.Context) {
 		"error":   "not_found",
 		"message": "фильм не найден",
 	})
+}
+
+func movieID(c *gin.Context) (int64, bool) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		respondValidation(c, FieldErrors{"id": "ожидается положительное целое число"})
+		return 0, false
+	}
+	return id, true
+}
+
+func respondMovie(c *gin.Context, m Movie, err error) {
+	switch {
+	case errors.Is(err, ErrNotFound):
+		respondNotFound(c)
+	case err != nil:
+		respondInternal(c, err)
+	default:
+		c.JSON(http.StatusOK, m)
+	}
+}
+
+func (h *Handler) getMovie(c *gin.Context) {
+	id, ok := movieID(c)
+	if !ok {
+		return
+	}
+	m, err := h.repo.Get(c.Request.Context(), id)
+	respondMovie(c, m, err)
+}
+
+// PUT заменяет все редактируемые поля. Пропущенный комментарий очищается.
+func (h *Handler) updateMovie(c *gin.Context) {
+	id, ok := movieID(c)
+	if !ok {
+		return
+	}
+	var in MovieInput
+	dec := json.NewDecoder(c.Request.Body)
+	dec.DisallowUnknownFields()
+	err := dec.Decode(&in)
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &typeErr) && typeErr.Field != "" {
+		respondValidation(c, FieldErrors{typeErr.Field: "неверный тип значения"})
+		return
+	}
+	if err != nil || dec.Decode(new(json.RawMessage)) != io.EOF {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_json", "message": "ожидается один JSON-объект с полями формы"})
+		return
+	}
+	data, fields := in.Validate(h.now())
+	if len(fields) > 0 {
+		respondValidation(c, fields)
+		return
+	}
+	m, err := h.repo.Update(c.Request.Context(), id, data)
+	respondMovie(c, m, err)
 }
