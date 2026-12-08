@@ -2,10 +2,12 @@ package movies
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -138,4 +140,29 @@ func (r *Repo) Delete(ctx context.Context, id int64) error {
 	}
 
 	return nil
+}
+
+const movieColumns = "id, title, genre, year, rating, status, comment, created_at"
+
+func scanMovie(row pgx.Row) (Movie, error) {
+	var m Movie
+	err := row.Scan(&m.ID, &m.Title, &m.Genre, &m.Year, &m.Rating, &m.Status, &m.Comment, &m.AddedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Movie{}, ErrNotFound
+	}
+	if err != nil {
+		return Movie{}, err
+	}
+	m.AddedAt = m.AddedAt.UTC()
+	return m, nil
+}
+
+func (r *Repo) Get(ctx context.Context, id int64) (Movie, error) {
+	return scanMovie(r.pool.QueryRow(ctx, "SELECT "+movieColumns+" FROM movies WHERE id=$1", id))
+}
+
+func (r *Repo) Update(ctx context.Context, id int64, in NewMovie) (Movie, error) {
+	return scanMovie(r.pool.QueryRow(ctx, `UPDATE movies SET title=$2, genre=$3, year=$4,
+ rating=$5, status=$6, comment=$7 WHERE id=$1 RETURNING `+movieColumns,
+		id, in.Title, in.Genre, in.Year, in.Rating, in.Status, in.Comment))
 }
