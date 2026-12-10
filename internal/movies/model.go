@@ -15,7 +15,7 @@ const (
 
 // Ограничения полей (см. terms_of_reference.md, раздел 4).
 const (
-	MaxTitleLen   = 50
+	MaxTitleLen   = 200
 	MaxCommentLen = 1000
 	MaxQueryLen   = 200
 	MinYear       = 1895

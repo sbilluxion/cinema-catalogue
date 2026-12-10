@@ -75,7 +75,7 @@ func TestPostReportsAllInvalidFields(t *testing.T) {
 func TestCreateAndUpdateRejectLongTitle(t *testing.T) {
 	router := newTestRouter()
 	body := fmt.Sprintf(`{"title":%q,"genre":"фантастика","year":1999,"rating":7,"status":"watched"}`,
-		strings.Repeat("я", 51))
+		strings.Repeat("я", 201))
 
 	for _, route := range []struct{ method, path string }{
 		{http.MethodPost, "/api/movies"},
@@ -86,7 +86,7 @@ func TestCreateAndUpdateRejectLongTitle(t *testing.T) {
 			if rec.Code != http.StatusBadRequest {
 				t.Fatalf("статус: %d, ожидался 400", rec.Code)
 			}
-			if got := fieldErrors(t, rec)["title"]; got != "не более 50 символов" {
+			if got := fieldErrors(t, rec)["title"]; got != "не более 200 символов" {
 				t.Errorf("ошибка поля title: %q", got)
 			}
 		})

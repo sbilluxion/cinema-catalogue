@@ -66,12 +66,12 @@ func TestValidateTitle(t *testing.T) {
 		t.Error("пустое название должно отклоняться")
 	}
 
-	in.Title = strings.Repeat("я", 51)
+	in.Title = strings.Repeat("я", 201)
 	if _, errs := in.Validate(testNow); errs["title"] == "" {
 		t.Error("название длиннее 200 символов должно отклоняться")
 	}
 
-	in.Title = strings.Repeat("я", 50)
+	in.Title = strings.Repeat("я", 200)
 	if _, errs := in.Validate(testNow); errs["title"] != "" {
 		t.Error("название ровно 200 символов должно проходить")
 	}

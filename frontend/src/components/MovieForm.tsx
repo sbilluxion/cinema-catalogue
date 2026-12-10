@@ -10,7 +10,7 @@ interface Props {
   onSave: (movie: Movie) => void;
 }
 
-const MAX_TITLE_LENGTH = 50;
+const MAX_TITLE_LENGTH = 200;
 
 export function MovieForm({ movie, genres, onClose, onSave }: Props) {
   const [title, setTitle] = useState(movie?.title ?? '');

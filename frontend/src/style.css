@@ -2,5 +2,7 @@
 main{padding-bottom:40px}.reset{font-size:12px}.load-error{color:#a33d32;line-height:1.6}fieldset>input{margin-top:8px}fieldset>label{margin-top:18px;margin-bottom:8px}fieldset>label:first-child{margin-top:0}.form-grid{margin-top:18px}.form-grid label{margin-bottom:8px}.character-count{display:block;text-align:right;color:#79867b;margin-top:6px}.field-error{display:block;margin-top:6px}dialog h2{overflow-wrap:anywhere}dialog p{overflow-wrap:anywhere}
 
 .movie-title {
+  max-width: clamp(150px, 40vw, 300px);
+  white-space: normal;
   overflow-wrap: anywhere;
 }
