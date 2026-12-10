@@ -2,6 +2,7 @@ package movies
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -68,6 +69,27 @@ func TestPostReportsAllInvalidFields(t *testing.T) {
 		if fields[name] == "" {
 			t.Errorf("нет ошибки для поля %s: %v", name, fields)
 		}
+	}
+}
+
+func TestCreateAndUpdateRejectLongTitle(t *testing.T) {
+	router := newTestRouter()
+	body := fmt.Sprintf(`{"title":%q,"genre":"фантастика","year":1999,"rating":7,"status":"watched"}`,
+		strings.Repeat("я", 51))
+
+	for _, route := range []struct{ method, path string }{
+		{http.MethodPost, "/api/movies"},
+		{http.MethodPut, "/api/movies/1"},
+	} {
+		t.Run(route.method, func(t *testing.T) {
+			rec := doRequest(t, router, route.method, route.path, body)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("статус: %d, ожидался 400", rec.Code)
+			}
+			if got := fieldErrors(t, rec)["title"]; got != "не более 50 символов" {
+				t.Errorf("ошибка поля title: %q", got)
+			}
+		})
 	}
 }
 

@@ -10,6 +10,8 @@ interface Props {
   onSave: (movie: Movie) => void;
 }
 
+const MAX_TITLE_LENGTH = 50;
+
 export function MovieForm({ movie, genres, onClose, onSave }: Props) {
   const [title, setTitle] = useState(movie?.title ?? '');
   const [genre, setGenre] = useState(movie?.genre ?? genres[0] ?? '');
@@ -21,6 +23,8 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const prefix = useId();
+  const titleCountId = `${prefix}-title-count`;
+  const titleLength = Array.from(title).length;
   const errorId = (name: string) => `${prefix}-${name}-error`;
   const errorFor = (name: string) => fields[name]
     ? <span id={errorId(name)} className="field-error">{fields[name]}</span> : null;
@@ -52,10 +56,16 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
       <form onSubmit={submit} noValidate>
         <fieldset disabled={busy}>
           <label htmlFor={`${prefix}-title`}>Название</label>
-          <input id={`${prefix}-title`} autoFocus maxLength={200} value={title}
-            onChange={event => { setTitle(event.target.value); clearError('title'); }}
-            aria-invalid={!!fields.title} aria-describedby={fields.title ? errorId('title') : undefined} />
+          <input id={`${prefix}-title`} autoFocus value={title}
+            onChange={event => {
+              const characters = Array.from(event.target.value);
+              setTitle(characters.slice(0, MAX_TITLE_LENGTH).join(''));
+              clearError('title');
+            }}
+            aria-invalid={!!fields.title}
+            aria-describedby={fields.title ? `${errorId('title')} ${titleCountId}` : titleCountId} />
           {errorFor('title')}
+          <small id={titleCountId} className="character-count">{titleLength}/{MAX_TITLE_LENGTH}</small>
           <div className="form-grid">
             <div>
               <label htmlFor={`${prefix}-genre`}>Жанр</label>
