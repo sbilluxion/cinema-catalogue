@@ -113,7 +113,7 @@ func (movieData NewMovie) ValidateFilm(ctx context.Context, searcher *movieapi.M
 	movieData.Title = foundData.Title
 	movieData.IsValidated = true
 
-	if foundData.Poster != "" {
+	if foundData.Poster != "" && foundData.Poster != "N/A" {
 		movieData.PosterURL = foundData.Poster
 	}
 

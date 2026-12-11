@@ -244,7 +244,7 @@ func requestUserConfirmation(ctx *gin.Context, err error) {
 	message := "Не удалось проверить существование фильма. Добавить без проверки?"
 
 	if errors.Is(err, movieapi.ErrMovieNotFound) {
-		errorType = "film_not_found"
+		errorType = "not_found"
 		message = "Не удалось подтвердить существование такого фильма. Вы уверены, что хотите его добавить?"
 	}
 
