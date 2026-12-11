@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS movies(
     status TEXT NOT NULL CHECK (status IN('watched', 'planned')),
     comment VARCHAR(1000) NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    poster_url TEXT NOT NULL
+    is_validated BOOL NOT NULL DEFAULT FALSE
 );
 
 CREATE INDEX IF NOT EXISTS idx_movies_genre ON movies (genre);

@@ -1,6 +1,7 @@
 package movies
 
 import (
+	"cinema-catalogue/internal/movieapi"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,12 +18,13 @@ import (
 
 // Handler — HTTP-слой эндпоинтов /api/movies.
 type Handler struct {
-	repo *Repo
-	now  func() time.Time
+	repo     *Repo
+	searcher *movieapi.MovieSearcher
+	now      func() time.Time
 }
 
-func NewHandler(repo *Repo) *Handler {
-	return &Handler{repo: repo, now: func() time.Time { return time.Now().UTC() }}
+func NewHandler(repo *Repo, searcher *movieapi.MovieSearcher) *Handler {
+	return &Handler{repo: repo, searcher: searcher, now: func() time.Time { return time.Now().UTC() }}
 }
 
 // Register подключает маршруты к группе (например, /api).
@@ -65,6 +67,7 @@ func (h *Handler) list(c *gin.Context) {
 	}
 
 	q := strings.TrimSpace(c.Query("q"))
+
 	if utf8.RuneCountInString(q) > MaxQueryLen {
 		fields["q"] = fmt.Sprintf("не более %d символов", MaxQueryLen)
 	} else {
@@ -84,10 +87,12 @@ func (h *Handler) list(c *gin.Context) {
 	}
 
 	items, count, err := h.repo.List(c.Request.Context(), p)
+
 	if err != nil {
 		respondInternal(c, err)
 		return
 	}
+
 	c.JSON(http.StatusOK, gin.H{"items": items, "count": count})
 }
 
@@ -102,6 +107,7 @@ func (h *Handler) create(c *gin.Context) {
 		// Неверный тип значения (например, "rating": 7.5 или "year": "2000")
 		// не останавливает разбор: поле помечается ошибкой, остальные проверяются.
 		var typeErr *json.UnmarshalTypeError
+
 		if !errors.As(err, &typeErr) {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"error":   "invalid_json",
@@ -109,30 +115,46 @@ func (h *Handler) create(c *gin.Context) {
 			})
 			return
 		}
+
 		field := typeErr.Field
+
 		if field == "" {
 			field = "body"
 		}
+
 		fields[field] = "неверный тип значения"
 	}
 
 	now := h.now()
-	newMovie, validationErrs := in.Validate(now)
+	newMovie, validationErrs := in.ValidateUserInput(now)
+
 	for name, msg := range validationErrs {
 		if _, already := fields[name]; !already {
 			fields[name] = msg
 		}
 	}
+
 	if len(fields) > 0 {
 		respondValidation(c, fields)
 		return
 	}
 
+	if !in.ConfirmationStatus {
+		err := newMovie.ValidateFilm(c.Request.Context(), h.searcher)
+
+		if err != nil {
+			requestUserConfirmation(c, err)
+			return
+		}
+	}
+
 	m, err := h.repo.Create(c.Request.Context(), newMovie, now)
+
 	if err != nil {
 		respondInternal(c, err)
 		return
 	}
+
 	c.JSON(http.StatusCreated, m)
 }
 
@@ -196,10 +218,12 @@ func respondNotFound(ctx *gin.Context) {
 
 func movieID(c *gin.Context) (int64, bool) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+
 	if err != nil || id <= 0 {
 		respondValidation(c, FieldErrors{"id": "ожидается положительное целое число"})
 		return 0, false
 	}
+
 	return id, true
 }
 
@@ -214,11 +238,29 @@ func respondMovie(c *gin.Context, m Movie, err error) {
 	}
 }
 
+// requestUserConfirmation requests user confirmation to add film without confirmation
+func requestUserConfirmation(ctx *gin.Context, err error) {
+	errorType := "api_unavailable"
+	message := "Не удалось проверить существование фильма. Добавить без проверки?"
+
+	if errors.Is(err, movieapi.ErrMovieNotFound) {
+		errorType = "film_not_found"
+		message = "Не удалось подтвердить существование такого фильма. Вы уверены, что хотите его добавить?"
+	}
+
+	ctx.JSON(http.StatusConflict, gin.H{
+		"error":   errorType,
+		"message": message,
+	})
+}
+
 func (h *Handler) getMovie(c *gin.Context) {
 	id, ok := movieID(c)
+
 	if !ok {
 		return
 	}
+
 	m, err := h.repo.Get(c.Request.Context(), id)
 	respondMovie(c, m, err)
 }
@@ -226,27 +268,34 @@ func (h *Handler) getMovie(c *gin.Context) {
 // PUT заменяет все редактируемые поля. Пропущенный комментарий очищается.
 func (h *Handler) updateMovie(c *gin.Context) {
 	id, ok := movieID(c)
+
 	if !ok {
 		return
 	}
+
 	var in MovieInput
 	dec := json.NewDecoder(c.Request.Body)
 	dec.DisallowUnknownFields()
 	err := dec.Decode(&in)
 	var typeErr *json.UnmarshalTypeError
+
 	if errors.As(err, &typeErr) && typeErr.Field != "" {
 		respondValidation(c, FieldErrors{typeErr.Field: "неверный тип значения"})
 		return
 	}
+
 	if err != nil || dec.Decode(new(json.RawMessage)) != io.EOF {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_json", "message": "ожидается один JSON-объект с полями формы"})
 		return
 	}
-	data, fields := in.Validate(h.now())
+
+	data, fields := in.ValidateUserInput(h.now())
+
 	if len(fields) > 0 {
 		respondValidation(c, fields)
 		return
 	}
+
 	m, err := h.repo.Update(c.Request.Context(), id, data)
 	respondMovie(c, m, err)
 }

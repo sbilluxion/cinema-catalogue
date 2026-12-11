@@ -1,6 +1,8 @@
 package movies
 
 import (
+	"cinema-catalogue/internal/movieapi"
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -13,28 +15,31 @@ type FieldErrors map[string]string
 // MovieInput — тело запроса POST /api/movies.
 // Year и Rating — указатели, чтобы отличать «не передано» от 0.
 type MovieInput struct {
-	Title   string `json:"title"`
-	Genre   string `json:"genre"`
-	Year    *int   `json:"year"`
-	Rating  *int   `json:"rating"`
-	Status  string `json:"status"`
-	Comment string `json:"comment"`
+	Title              string `json:"title"`
+	Genre              string `json:"genre"`
+	Year               *int   `json:"year"`
+	Rating             *int   `json:"rating"`
+	Status             string `json:"status"`
+	Comment            string `json:"comment"`
+	ConfirmationStatus bool   `json:"confirmed_unvalidation"`
 }
 
 // NewMovie — уже проверенные данные для записи в БД.
 type NewMovie struct {
-	Title   string
-	Genre   string
-	Year    int
-	Rating  int
-	Status  string
-	Comment string
+	Title       string
+	Genre       string
+	Year        int
+	Rating      int
+	Status      string
+	Comment     string
+	PosterURL   string
+	IsValidated bool
 }
 
-// Validate проверяет входные данные фильма. now — текущее время (UTC),
+// ValidateUserInput проверяет входные данные фильма. now — текущее время (UTC),
 // от него зависит максимальный год. Возвращает либо данные для записи,
 // либо ошибки по полям (пустой набор ошибок означает успех).
-func (in MovieInput) Validate(now time.Time) (NewMovie, FieldErrors) {
+func (in MovieInput) ValidateUserInput(now time.Time) (NewMovie, FieldErrors) {
 	errs := FieldErrors{}
 	out := NewMovie{}
 
@@ -93,4 +98,24 @@ func (in MovieInput) Validate(now time.Time) (NewMovie, FieldErrors) {
 	}
 
 	return out, errs
+}
+
+// ValidateFilm update movieData with api validated fields
+func (movieData NewMovie) ValidateFilm(ctx context.Context, searcher *movieapi.MovieSearcher) error {
+	foundData, err := searcher.FindMovie(ctx, movieData.Title, movieData.Year)
+	movieData.PosterURL = "default poster directory" // здесь надо будет вставить дефолтную заглушку, когда она будет готова
+
+	if err != nil {
+		movieData.IsValidated = false
+		return fmt.Errorf("cannot validate film: %w", err)
+	}
+
+	movieData.Title = foundData.Title
+	movieData.IsValidated = true
+
+	if foundData.Poster != "" {
+		movieData.PosterURL = foundData.Poster
+	}
+
+	return nil
 }

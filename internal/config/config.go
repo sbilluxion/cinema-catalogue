@@ -9,18 +9,23 @@ import (
 )
 
 const (
-	minPortValue            int           = 1
-	maxPortValue            int           = 65535
-	defaultPort             string        = "8080"
-	defaultDBConnectTimeout string        = "10s"
-	minDBTimeout            time.Duration = 5 * time.Second
-	maxDBTimeout            time.Duration = 30 * time.Second
+	minPortValue             int           = 1
+	maxPortValue             int           = 65535
+	defaultPort              string        = "8080"
+	defaultDBConnectTimeout  string        = "10s"
+	defaultAPIConnectTimeout string        = "10s"
+	minDBTimeout             time.Duration = 5 * time.Second
+	maxDBTimeout             time.Duration = 30 * time.Second
+	minAPITimeout            time.Duration = 5 * time.Second
+	maxAPITimeout            time.Duration = 30 * time.Second
 )
 
 type Config struct {
-	Port             string
-	DatabaseURL      string
-	DBConnectTimeout time.Duration
+	Port              string
+	DatabaseURL       string
+	APIKey            string
+	DBConnectTimeout  time.Duration
+	APIConnectTimeout time.Duration
 }
 
 // Load reads and validates environment variables. Optional variables fall back to default values if not set.

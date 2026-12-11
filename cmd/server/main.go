@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"cinema-catalogue/internal/config"
+	"cinema-catalogue/internal/movieapi"
 	"cinema-catalogue/internal/movies"
 
 	"github.com/gin-gonic/gin"
@@ -47,9 +48,12 @@ func main() {
 		log.Fatalf("подключение к PostgreSQL: %v", err)
 	}
 
+	var searcher movieapi.MovieSearcher
+	searcher.SetParams(cfg.APIKey, cfg.APIConnectTimeout)
+
 	router := gin.Default()
 	api := router.Group("/api")
-	movies.NewHandler(movies.NewRepo(pool)).Register(api)
+	movies.NewHandler(movies.NewRepo(pool), &searcher).Register(api)
 
 	router.Static("/assets", "./dist/assets")
 	router.StaticFile("/", "./dist/index.html")

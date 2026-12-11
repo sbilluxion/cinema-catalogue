@@ -22,7 +22,7 @@ func validInput() MovieInput {
 }
 
 func TestValidateAcceptsValidInput(t *testing.T) {
-	out, errs := validInput().Validate(testNow)
+	out, errs := validInput().ValidateUserInput(testNow)
 	if len(errs) != 0 {
 		t.Fatalf("ожидались без ошибок, получено: %v", errs)
 	}
@@ -50,7 +50,7 @@ func TestValidateRating(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			in := validInput()
 			in.Rating = tc.rating
-			_, errs := in.Validate(testNow)
+			_, errs := in.ValidateUserInput(testNow)
 			_, hasErr := errs["rating"]
 			if hasErr == tc.wantOK {
 				t.Errorf("rating=%v: ошибки %v", tc.rating, errs)
@@ -62,17 +62,17 @@ func TestValidateRating(t *testing.T) {
 func TestValidateTitle(t *testing.T) {
 	in := validInput()
 	in.Title = "   "
-	if _, errs := in.Validate(testNow); errs["title"] == "" {
+	if _, errs := in.ValidateUserInput(testNow); errs["title"] == "" {
 		t.Error("пустое название должно отклоняться")
 	}
 
 	in.Title = strings.Repeat("я", MaxTitleLen+1)
-	if _, errs := in.Validate(testNow); errs["title"] == "" {
+	if _, errs := in.ValidateUserInput(testNow); errs["title"] == "" {
 		t.Error("название длиннее 200 символов должно отклоняться")
 	}
 
 	in.Title = strings.Repeat("я", MaxTitleLen)
-	if _, errs := in.Validate(testNow); errs["title"] != "" {
+	if _, errs := in.ValidateUserInput(testNow); errs["title"] != "" {
 		t.Error("название ровно 200 символов должно проходить")
 	}
 }
@@ -81,23 +81,23 @@ func TestValidateYear(t *testing.T) {
 	in := validInput()
 
 	in.Year = intPtr(MinYear - 1)
-	if _, errs := in.Validate(testNow); errs["year"] == "" {
+	if _, errs := in.ValidateUserInput(testNow); errs["year"] == "" {
 		t.Error("год до 1895 должен отклоняться")
 	}
 
 	in.Year = intPtr(2027) // текущий год 2026, для watched нельзя
-	if _, errs := in.Validate(testNow); errs["year"] == "" {
+	if _, errs := in.ValidateUserInput(testNow); errs["year"] == "" {
 		t.Error("будущий год для watched должен отклоняться")
 	}
 
 	in.Status = StatusPlanned
 	in.Year = intPtr(2028) // для planned допустимо до 2028
-	if _, errs := in.Validate(testNow); errs["year"] != "" {
+	if _, errs := in.ValidateUserInput(testNow); errs["year"] != "" {
 		t.Errorf("год 2028 для planned должен проходить: %v", errs)
 	}
 
 	in.Year = intPtr(2029)
-	if _, errs := in.Validate(testNow); errs["year"] == "" {
+	if _, errs := in.ValidateUserInput(testNow); errs["year"] == "" {
 		t.Error("год 2029 для planned должен отклоняться")
 	}
 }
@@ -105,13 +105,13 @@ func TestValidateYear(t *testing.T) {
 func TestValidateGenreAndStatus(t *testing.T) {
 	in := validInput()
 	in.Genre = "неизвестный"
-	if _, errs := in.Validate(testNow); errs["genre"] == "" {
+	if _, errs := in.ValidateUserInput(testNow); errs["genre"] == "" {
 		t.Error("жанр вне списка должен отклоняться")
 	}
 
 	in = validInput()
 	in.Status = "maybe"
-	if _, errs := in.Validate(testNow); errs["status"] == "" {
+	if _, errs := in.ValidateUserInput(testNow); errs["status"] == "" {
 		t.Error("недопустимый статус должен отклоняться")
 	}
 }
@@ -119,7 +119,7 @@ func TestValidateGenreAndStatus(t *testing.T) {
 func TestValidateCommentLength(t *testing.T) {
 	in := validInput()
 	in.Comment = strings.Repeat("а", MaxCommentLen+1)
-	if _, errs := in.Validate(testNow); errs["comment"] == "" {
+	if _, errs := in.ValidateUserInput(testNow); errs["comment"] == "" {
 		t.Error("комментарий длиннее 1000 символов должен отклоняться")
 	}
 }
