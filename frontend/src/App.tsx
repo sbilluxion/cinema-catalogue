@@ -149,7 +149,7 @@ export default function App() {
             <tbody>{movies.map(movie => <tr key={movie.id} className={movie.status === 'planned' ? 'planned' : ''}>
               <td><button className="movie-title" onClick={() => setSelected(movie)}>{movie.title}</button></td>
               <td>{movie.genre}</td><td>{movie.year}</td>
-              <td><span className="rating">★ {movie.rating}<small>/10</small></span></td>
+              <td>{movie.rating === null ? '—' : <span className="rating">★ {movie.rating}<small>/10</small></span>}</td>
               <td><span className={`badge ${movie.status}`}>{statusName(movie.status)}</span></td>
               <td className="actions">
                 <button disabled={!genres.length} onClick={() => setEditing(movie)} aria-label={`Изменить ${movie.title}`}>Изменить</button>
@@ -165,7 +165,7 @@ export default function App() {
         ? 'Изменения сохранены' : 'Фильм добавлен. Если он не виден, проверьте фильтры.')} />}
     {selected && <Modal title={selected.title} onClose={() => setSelected(null)}>
       <dl><dt>Жанр / год</dt><dd>{selected.genre} · {selected.year}</dd>
-        <dt>Оценка / статус</dt><dd>{selected.rating}/10 · {statusName(selected.status)}</dd>
+        <dt>Оценка / статус</dt><dd>{selected.rating === null ? '—' : `${selected.rating}/10`} · {statusName(selected.status)}</dd>
         <dt>Добавлен</dt><dd><time dateTime={selected.created_at}>{new Date(selected.created_at).toLocaleString('ru-RU')}</time></dd>
         <dt>Комментарий</dt><dd className="comment">{selected.comment || 'Без комментария'}</dd></dl>
       <button className="primary" disabled={!genres.length} onClick={() => {

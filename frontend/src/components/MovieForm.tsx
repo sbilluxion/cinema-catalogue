@@ -16,7 +16,7 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
   const [title, setTitle] = useState(movie?.title ?? '');
   const [genre, setGenre] = useState(movie?.genre ?? genres[0] ?? '');
   const [year, setYear] = useState(String(movie?.year ?? new Date().getUTCFullYear()));
-  const [rating, setRating] = useState(movie ? String(movie.rating) : '');
+  const [rating, setRating] = useState(movie?.status === 'watched' ? String(movie.rating ?? '') : '');
   const [status, setStatus] = useState<Status>(movie?.status ?? 'planned');
   const [comment, setComment] = useState(movie?.comment ?? '');
   const [fields, setFields] = useState<FieldErrors>({});
@@ -38,7 +38,7 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
     const input: MovieInput = {
       title, genre, status, comment,
       year: year.trim() ? Number(year) : null,
-      rating: rating.trim() ? Number(rating) : null,
+      rating: status === 'watched' && rating.trim() ? Number(rating) : null,
     };
     try {
       const saved = await saveMovie(input, movie?.id);
@@ -80,7 +80,15 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
             <div>
               <label htmlFor={`${prefix}-status`}>Статус</label>
               <select id={`${prefix}-status`} value={status}
-                onChange={event => { setStatus(event.target.value as Status); clearError('status'); }}
+                onChange={event => {
+                  const nextStatus = event.target.value as Status;
+                  setStatus(nextStatus);
+                  clearError('status');
+                  if (nextStatus === 'planned') {
+                    setRating('');
+                    clearError('rating');
+                  }
+                }}
                 aria-invalid={!!fields.status} aria-describedby={fields.status ? errorId('status') : undefined}>
                 <option value="planned">Запланировал</option>
                 <option value="watched">Посмотрел</option>
@@ -95,13 +103,13 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
                 aria-invalid={!!fields.year} aria-describedby={fields.year ? errorId('year') : undefined} />
               {errorFor('year')}
             </div>
-            <div>
+            {status === 'watched' && <div>
               <label htmlFor={`${prefix}-rating`}>Оценка · 1–10</label>
-              <input id={`${prefix}-rating`} type="number" step="1" min={1} max={10} value={rating}
+              <input id={`${prefix}-rating`} type="number" step="1" min={1} max={10} value={rating} required
                 onChange={event => { setRating(event.target.value); clearError('rating'); }}
                 aria-invalid={!!fields.rating} aria-describedby={fields.rating ? errorId('rating') : undefined} />
               {errorFor('rating')}
-            </div>
+            </div>}
           </div>
           <label htmlFor={`${prefix}-comment`}>Комментарий</label>
           <textarea id={`${prefix}-comment`} rows={4} maxLength={1000} value={comment}
