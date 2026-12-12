@@ -26,7 +26,7 @@ type ListParams struct {
 	Genres []string
 	Status string // "" — все статусы
 	Query  string // "" — без поиска по названию
-	Sort   string // "asc" или "desc"
+	Sort   RatingSort
 }
 
 // likeEscaper экранирует символы LIKE, чтобы ввод "%" и "_" искался буквально.
@@ -54,10 +54,9 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 		where = append(where, fmt.Sprintf(`title ILIKE $%d ESCAPE '\'`, len(args)))
 	}
 
-	// Направление берётся из белого списка, а не из пользовательской строки.
-	direction := "DESC"
-	if p.Sort == "asc" {
-		direction = "ASC"
+	order, err := p.Sort.orderBy()
+	if err != nil {
+		return nil, 0, err
 	}
 
 	query := `SELECT id, title, genres, year, rating, status, comment, created_at,
@@ -66,7 +65,7 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 	if len(where) > 0 {
 		query += " WHERE " + strings.Join(where, " AND ")
 	}
-	query += fmt.Sprintf(" ORDER BY rating %s NULLS LAST, id %s", direction, direction)
+	query += " ORDER BY " + order
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {

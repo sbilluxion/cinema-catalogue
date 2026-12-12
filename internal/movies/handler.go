@@ -68,7 +68,8 @@ func genreFilter(query url.Values, fields FieldErrors) []string {
 // Ответ: {"items": [...], "count": N}, где count — число фильмов в выборке.
 func (h *Handler) list(c *gin.Context) {
 	fields := FieldErrors{}
-	p := ListParams{Genres: genreFilter(c.Request.URL.Query(), fields)}
+	query := c.Request.URL.Query()
+	p := ListParams{Genres: genreFilter(query, fields)}
 
 	switch s := c.DefaultQuery("status", "all"); s {
 	case "all":
@@ -86,12 +87,11 @@ func (h *Handler) list(c *gin.Context) {
 		p.Query = q
 	}
 
-	switch s := c.DefaultQuery("sort", "desc"); s {
-	case "asc", "desc":
-		p.Sort = s
-	default:
-		fields["sort"] = "допустимые значения: asc, desc"
+	sort, err := parseRatingSort(query["sort"])
+	if err != nil {
+		fields["sort"] = err.Error()
 	}
+	p.Sort = sort
 
 	if len(fields) > 0 {
 		respondValidation(c, fields)
