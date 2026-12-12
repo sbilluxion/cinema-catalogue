@@ -29,31 +29,42 @@ func TestValidateAcceptsValidInput(t *testing.T) {
 	if out.Comment != "Классика" {
 		t.Errorf("комментарий не обрезан: %q", out.Comment)
 	}
-	if out.Rating != 10 || out.Year != 1999 || out.Status != StatusWatched {
+	if out.Rating == nil || *out.Rating != 10 || out.Year != 1999 || out.Status != StatusWatched {
 		t.Errorf("неверные данные: %+v", out)
 	}
 }
 
 func TestValidateRating(t *testing.T) {
 	cases := []struct {
-		name   string
-		rating *int
-		wantOK bool
+		name    string
+		rating  *int
+		status  string
+		want    *int
+		wantErr bool
 	}{
-		{"11 отклоняется", intPtr(11), false},
-		{"0 отклоняется", intPtr(0), false},
-		{"1 допустима", intPtr(1), true},
-		{"10 допустима", intPtr(10), true},
-		{"пусто отклоняется", nil, false},
+		{"11 отклоняется", intPtr(11), StatusWatched, nil, true},
+		{"0 отклоняется", intPtr(0), StatusWatched, nil, true},
+		{"1 допустима", intPtr(1), StatusWatched, intPtr(1), false},
+		{"10 допустима", intPtr(10), StatusWatched, intPtr(10), false},
+		{"просмотренный без оценки отклоняется", nil, StatusWatched, nil, true},
+		{"запланированный без оценки проходит", nil, StatusPlanned, nil, false},
+		{"оценка запланированного удаляется", intPtr(7), StatusPlanned, nil, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			in := validInput()
 			in.Rating = tc.rating
-			_, errs := in.Validate(testNow)
+			in.Status = tc.status
+			out, errs := in.Validate(testNow)
 			_, hasErr := errs["rating"]
-			if hasErr == tc.wantOK {
-				t.Errorf("rating=%v: ошибки %v", tc.rating, errs)
+			if hasErr != tc.wantErr {
+				t.Fatalf("ошибки валидации: %v", errs)
+			}
+			if tc.want == nil && out.Rating != nil {
+				t.Errorf("ожидалась пустая оценка, получено %d", *out.Rating)
+			}
+			if tc.want != nil && (out.Rating == nil || *out.Rating != *tc.want) {
+				t.Errorf("ожидалась оценка %d, получено %v", *tc.want, out.Rating)
 			}
 		})
 	}

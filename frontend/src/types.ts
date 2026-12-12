@@ -5,7 +5,7 @@ export interface Movie {
   title: string;
   genre: string;
   year: number;
-  rating: number;
+  rating: number | null;
   status: Status;
   comment: string;
   created_at: string;

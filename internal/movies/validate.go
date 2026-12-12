@@ -26,7 +26,7 @@ type NewMovie struct {
 	Title   string
 	Genre   string
 	Year    int
-	Rating  int
+	Rating  *int
 	Status  string
 	Comment string
 }
@@ -76,13 +76,15 @@ func (in MovieInput) Validate(now time.Time) (NewMovie, FieldErrors) {
 		}
 	}
 
-	switch {
-	case in.Rating == nil:
-		errs["rating"] = "обязательное поле"
-	case *in.Rating < MinRating || *in.Rating > MaxRating:
-		errs["rating"] = fmt.Sprintf("целое число от %d до %d", MinRating, MaxRating)
-	default:
-		out.Rating = *in.Rating
+	if out.Status != StatusPlanned {
+		switch {
+		case in.Rating == nil:
+			errs["rating"] = "обязательное поле"
+		case *in.Rating < MinRating || *in.Rating > MaxRating:
+			errs["rating"] = fmt.Sprintf("целое число от %d до %d", MinRating, MaxRating)
+		default:
+			out.Rating = in.Rating
+		}
 	}
 
 	comment := strings.TrimSpace(in.Comment)

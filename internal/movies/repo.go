@@ -66,7 +66,7 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 	if len(where) > 0 {
 		query += " WHERE " + strings.Join(where, " AND ")
 	}
-	query += fmt.Sprintf(" ORDER BY rating %s, id %s", direction, direction)
+	query += fmt.Sprintf(" ORDER BY rating %s NULLS LAST, id %s", direction, direction)
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {

@@ -59,7 +59,7 @@ type Movie struct {
 	Title   string    `json:"title"`
 	Genre   string    `json:"genre"`
 	Year    int       `json:"year"`
-	Rating  int       `json:"rating"`
+	Rating  *int      `json:"rating"`
 	Status  string    `json:"status"`
 	Comment string    `json:"comment"`
 	AddedAt time.Time `json:"created_at"`
