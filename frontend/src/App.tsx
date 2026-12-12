@@ -144,11 +144,11 @@ export default function App() {
           : !movies.length ? <div className="empty"><h3>Фильмы не найдены</h3>
             <p>{query ? 'Измените фильтры или добавьте фильм.' : 'Добавьте первый фильм.'}</p>
           </div> : <div className="table-wrap"><table>
-            <thead><tr><th scope="col">Название</th><th scope="col">Жанр</th><th scope="col">Год</th>
+            <thead><tr><th scope="col">Название</th><th scope="col">Жанры</th><th scope="col">Год</th>
               <th scope="col">Оценка</th><th scope="col">Статус</th><th scope="col"><span className="sr-only">Действия</span></th></tr></thead>
             <tbody>{movies.map(movie => <tr key={movie.id} className={movie.status === 'planned' ? 'planned' : ''}>
               <td><button className="movie-title" onClick={() => setSelected(movie)}>{movie.title}</button></td>
-              <td>{movie.genre}</td><td>{movie.year}</td>
+              <td className="movie-genres">{movie.genres.join(', ')}</td><td>{movie.year}</td>
               <td>{movie.rating === null ? '—' : <span className="rating">★ {movie.rating}<small>/10</small></span>}</td>
               <td><span className={`badge ${movie.status}`}>{statusName(movie.status)}</span></td>
               <td className="actions">
@@ -164,7 +164,7 @@ export default function App() {
       onClose={() => setEditing(undefined)} onSave={() => refresh(editing
         ? 'Изменения сохранены' : 'Фильм добавлен. Если он не виден, проверьте фильтры.')} />}
     {selected && <Modal title={selected.title} onClose={() => setSelected(null)}>
-      <dl><dt>Жанр / год</dt><dd>{selected.genre} · {selected.year}</dd>
+      <dl><dt>Жанры / год</dt><dd>{selected.genres.join(', ')} · {selected.year}</dd>
         <dt>Оценка / статус</dt><dd>{selected.rating === null ? '—' : `${selected.rating}/10`} · {statusName(selected.status)}</dd>
         <dt>Добавлен</dt><dd><time dateTime={selected.created_at}>{new Date(selected.created_at).toLocaleString('ru-RU')}</time></dd>
         <dt>Комментарий</dt><dd className="comment">{selected.comment || 'Без комментария'}</dd></dl>

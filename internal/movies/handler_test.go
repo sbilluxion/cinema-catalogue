@@ -46,7 +46,7 @@ func fieldErrors(t *testing.T, rec *httptest.ResponseRecorder) map[string]string
 }
 
 func TestPostRejectsFractionalRatingWithFieldMessage(t *testing.T) {
-	body := `{"title":"Матрица","genre":"фантастика","year":1999,"rating":7.5,"status":"watched"}`
+	body := `{"title":"Матрица","genres":["фантастика","боевик"],"year":1999,"rating":7.5,"status":"watched"}`
 	rec := doRequest(t, newTestRouter(), http.MethodPost, "/api/movies", body)
 
 	if rec.Code != http.StatusBadRequest {
@@ -58,14 +58,14 @@ func TestPostRejectsFractionalRatingWithFieldMessage(t *testing.T) {
 }
 
 func TestPostReportsAllInvalidFields(t *testing.T) {
-	body := `{"title":"","genre":"нет такого","year":1800,"rating":11,"status":"watched"}`
+	body := `{"title":"","genres":["драма","нет такого"],"year":1800,"rating":11,"status":"watched"}`
 	rec := doRequest(t, newTestRouter(), http.MethodPost, "/api/movies", body)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("статус: %d, ожидался 400", rec.Code)
 	}
 	fields := fieldErrors(t, rec)
-	for _, name := range []string{"title", "genre", "year", "rating"} {
+	for _, name := range []string{"title", "genres", "year", "rating"} {
 		if fields[name] == "" {
 			t.Errorf("нет ошибки для поля %s: %v", name, fields)
 		}
@@ -74,7 +74,7 @@ func TestPostReportsAllInvalidFields(t *testing.T) {
 
 func TestCreateAndUpdateRejectLongTitle(t *testing.T) {
 	router := newTestRouter()
-	body := fmt.Sprintf(`{"title":%q,"genre":"фантастика","year":1999,"rating":7,"status":"watched"}`,
+	body := fmt.Sprintf(`{"title":%q,"genres":["фантастика","боевик"],"year":1999,"rating":7,"status":"watched"}`,
 		strings.Repeat("я", 201))
 
 	for _, route := range []struct{ method, path string }{
@@ -143,7 +143,7 @@ func TestGetGenres(t *testing.T) {
 	})
 }
 
-const editBody = `{"title":" Матрица ","genre":"фантастика","year":1999,"rating":9,"status":"watched","comment":"Отлично"}`
+const editBody = `{"title":" Матрица ","genres":["фантастика","боевик"],"year":1999,"rating":9,"status":"watched","comment":"Отлично"}`
 
 func TestMovieInputHTTP(t *testing.T) {
 	r := newTestRouter()

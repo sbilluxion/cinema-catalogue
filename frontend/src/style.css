@@ -6,3 +6,10 @@ main{padding-bottom:40px}.reset{font-size:12px}.load-error{color:#a33d32;line-he
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.genres { margin-top: 12px; min-width: 0; }
+.genres legend { padding: 0; font-size: 12px; font-weight: 600; }
+.genre-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-top: 10px; }
+.genre-options label { flex-direction: row; align-items: center; cursor: pointer; font-weight: 400; }
+.genre-options input { width: auto; margin: 0; accent-color: #254d40; }
+.movie-genres { white-space: normal; max-width: 220px; line-height: 1.5; }

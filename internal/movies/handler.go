@@ -92,7 +92,6 @@ func (h *Handler) list(c *gin.Context) {
 }
 
 // POST /api/movies
-// Тело: {"title", "genre", "year", "rating", "status", "comment"}.
 // Ответ: 201 и созданный фильм; ошибки ввода — 400 с полями.
 func (h *Handler) create(c *gin.Context) {
 	var in MovieInput

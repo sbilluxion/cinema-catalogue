@@ -1,6 +1,7 @@
 package movies
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +14,7 @@ func intPtr(v int) *int { return &v }
 func validInput() MovieInput {
 	return MovieInput{
 		Title:   "Матрица",
-		Genre:   "фантастика",
+		Genres:  []string{"фантастика"},
 		Year:    intPtr(1999),
 		Rating:  intPtr(10),
 		Status:  StatusWatched,
@@ -113,14 +114,24 @@ func TestValidateYear(t *testing.T) {
 	}
 }
 
-func TestValidateGenreAndStatus(t *testing.T) {
+func TestValidateGenres(t *testing.T) {
 	in := validInput()
-	in.Genre = "неизвестный"
-	if _, errs := in.Validate(testNow); errs["genre"] == "" {
-		t.Error("жанр вне списка должен отклоняться")
+	in.Genres = []string{"фантастика", "боевик"}
+	out, errs := in.Validate(testNow)
+	if len(errs) != 0 || !slices.Equal(out.Genres, in.Genres) {
+		t.Fatalf("жанры: %v, ошибки: %v", out.Genres, errs)
 	}
 
-	in = validInput()
+	for _, genres := range [][]string{nil, {}, {""}, {"драма", "неизвестный"}, {"драма", "драма"}} {
+		in.Genres = genres
+		if _, errs := in.Validate(testNow); errs["genres"] == "" {
+			t.Errorf("ожидалась ошибка для жанров %q", genres)
+		}
+	}
+}
+
+func TestValidateStatus(t *testing.T) {
+	in := validInput()
 	in.Status = "maybe"
 	if _, errs := in.Validate(testNow); errs["status"] == "" {
 		t.Error("недопустимый статус должен отклоняться")

@@ -43,7 +43,7 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 
 	if p.Genre != "" {
 		args = append(args, p.Genre)
-		where = append(where, fmt.Sprintf("genre = $%d", len(args)))
+		where = append(where, fmt.Sprintf("genres @> ARRAY[$%d]::text[]", len(args)))
 	}
 	if p.Status != "" {
 		args = append(args, p.Status)
@@ -60,7 +60,7 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 		direction = "ASC"
 	}
 
-	query := `SELECT id, title, genre, year, rating, status, comment, created_at,
+	query := `SELECT id, title, genres, year, rating, status, comment, created_at,
 	                 COUNT(*) OVER ()
 	          FROM movies`
 	if len(where) > 0 {
@@ -81,7 +81,7 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 			m        Movie
 			rowCount int64
 		)
-		if err := rows.Scan(&m.ID, &m.Title, &m.Genre, &m.Year, &m.Rating,
+		if err := rows.Scan(&m.ID, &m.Title, &m.Genres, &m.Year, &m.Rating,
 			&m.Status, &m.Comment, &m.AddedAt, &rowCount); err != nil {
 			return nil, 0, fmt.Errorf("scan movie: %w", err)
 		}
@@ -103,7 +103,7 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 func (r *Repo) Create(ctx context.Context, in NewMovie, now time.Time) (Movie, error) {
 	m := Movie{
 		Title:   in.Title,
-		Genre:   in.Genre,
+		Genres:  in.Genres,
 		Year:    in.Year,
 		Rating:  in.Rating,
 		Status:  in.Status,
@@ -112,10 +112,10 @@ func (r *Repo) Create(ctx context.Context, in NewMovie, now time.Time) (Movie, e
 	}
 
 	err := r.pool.QueryRow(ctx,
-		`INSERT INTO movies (title, genre, year, rating, status, comment, created_at)
+		`INSERT INTO movies (title, genres, year, rating, status, comment, created_at)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7)
 		 RETURNING id`,
-		m.Title, m.Genre, m.Year, m.Rating, m.Status, m.Comment, m.AddedAt,
+		m.Title, m.Genres, m.Year, m.Rating, m.Status, m.Comment, m.AddedAt,
 	).Scan(&m.ID)
 	if err != nil {
 		return Movie{}, fmt.Errorf("insert movie: %w", err)
@@ -142,11 +142,11 @@ func (r *Repo) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-const movieColumns = "id, title, genre, year, rating, status, comment, created_at"
+const movieColumns = "id, title, genres, year, rating, status, comment, created_at"
 
 func scanMovie(row pgx.Row) (Movie, error) {
 	var m Movie
-	err := row.Scan(&m.ID, &m.Title, &m.Genre, &m.Year, &m.Rating, &m.Status, &m.Comment, &m.AddedAt)
+	err := row.Scan(&m.ID, &m.Title, &m.Genres, &m.Year, &m.Rating, &m.Status, &m.Comment, &m.AddedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Movie{}, ErrNotFound
 	}
@@ -162,7 +162,7 @@ func (r *Repo) Get(ctx context.Context, id int64) (Movie, error) {
 }
 
 func (r *Repo) Update(ctx context.Context, id int64, in NewMovie) (Movie, error) {
-	return scanMovie(r.pool.QueryRow(ctx, `UPDATE movies SET title=$2, genre=$3, year=$4,
+	return scanMovie(r.pool.QueryRow(ctx, `UPDATE movies SET title=$2, genres=$3, year=$4,
  rating=$5, status=$6, comment=$7 WHERE id=$1 RETURNING `+movieColumns,
-		id, in.Title, in.Genre, in.Year, in.Rating, in.Status, in.Comment))
+		id, in.Title, in.Genres, in.Year, in.Rating, in.Status, in.Comment))
 }

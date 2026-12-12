@@ -13,18 +13,18 @@ type FieldErrors map[string]string
 // MovieInput — тело запроса POST /api/movies.
 // Year и Rating — указатели, чтобы отличать «не передано» от 0.
 type MovieInput struct {
-	Title   string `json:"title"`
-	Genre   string `json:"genre"`
-	Year    *int   `json:"year"`
-	Rating  *int   `json:"rating"`
-	Status  string `json:"status"`
-	Comment string `json:"comment"`
+	Title   string   `json:"title"`
+	Genres  []string `json:"genres"`
+	Year    *int     `json:"year"`
+	Rating  *int     `json:"rating"`
+	Status  string   `json:"status"`
+	Comment string   `json:"comment"`
 }
 
 // NewMovie — уже проверенные данные для записи в БД.
 type NewMovie struct {
 	Title   string
-	Genre   string
+	Genres  []string
 	Year    int
 	Rating  *int
 	Status  string
@@ -48,10 +48,23 @@ func (in MovieInput) Validate(now time.Time) (NewMovie, FieldErrors) {
 		out.Title = title
 	}
 
-	if !IsValidGenre(in.Genre) {
-		errs["genre"] = "выберите жанр из списка"
-	} else {
-		out.Genre = in.Genre
+	if len(in.Genres) == 0 {
+		errs["genres"] = "выберите хотя бы один жанр"
+	}
+	seen := make(map[string]bool)
+	for _, genre := range in.Genres {
+		if !IsValidGenre(genre) {
+			errs["genres"] = "выберите жанры из списка"
+			break
+		}
+		if seen[genre] {
+			errs["genres"] = "жанры не должны повторяться"
+			break
+		}
+		seen[genre] = true
+	}
+	if errs["genres"] == "" {
+		out.Genres = in.Genres
 	}
 
 	switch in.Status {
