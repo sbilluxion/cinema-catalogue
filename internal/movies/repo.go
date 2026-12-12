@@ -23,7 +23,7 @@ func NewRepo(pool *pgxpool.Pool) *Repo {
 
 // ListParams — уже проверенные параметры выборки.
 type ListParams struct {
-	Genre  string // "" — без фильтра
+	Genres []string
 	Status string // "" — все статусы
 	Query  string // "" — без поиска по названию
 	Sort   string // "asc" или "desc"
@@ -41,9 +41,9 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 		args  []any
 	)
 
-	if p.Genre != "" {
-		args = append(args, p.Genre)
-		where = append(where, fmt.Sprintf("genres @> ARRAY[$%d]::text[]", len(args)))
+	if len(p.Genres) > 0 {
+		args = append(args, p.Genres)
+		where = append(where, fmt.Sprintf("genres && $%d::text[]", len(args)))
 	}
 	if p.Status != "" {
 		args = append(args, p.Status)
