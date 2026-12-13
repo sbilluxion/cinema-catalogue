@@ -18,6 +18,7 @@ export interface MovieInput {
   rating: number | null;
   status: Status;
   comment: string;
+  confirmed_unvalidation?: boolean;
 }
 
 export interface MovieList {

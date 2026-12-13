@@ -6,8 +6,8 @@ CREATE TABLE IF NOT EXISTS movies(
     rating INT NOT NULL CHECK(rating BETWEEN 1 AND 10),
     status TEXT NOT NULL CHECK (status IN('watched', 'planned')),
     comment VARCHAR(1000) NOT NULL DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    poster_url TEXT NOT NULL
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    poster_url TEXT NOT NULL DEFAULT '',
     is_validated BOOL NOT NULL DEFAULT FALSE
 );
 

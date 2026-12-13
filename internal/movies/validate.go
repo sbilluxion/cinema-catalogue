@@ -101,7 +101,7 @@ func (in MovieInput) ValidateUserInput(now time.Time) (NewMovie, FieldErrors) {
 }
 
 // ValidateFilm update movieData with api validated fields
-func (movieData NewMovie) ValidateFilm(ctx context.Context, searcher *movieapi.MovieSearcher) error {
+func (movieData *NewMovie) ValidateFilm(ctx context.Context, searcher *movieapi.MovieSearcher) error {
 	foundData, err := searcher.FindMovie(ctx, movieData.Title, movieData.Year)
 	movieData.PosterURL = "default poster directory" // здесь надо будет вставить дефолтную заглушку, когда она будет готова
 

@@ -22,12 +22,13 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "8080:8080"
+      - "${PORT:-8080}:${PORT:-8080}"
     environment:
-      PORT: "8080"
-      DATABASE_URL: "postgres://admin:password@db:5432/cinema?sslmode=disable"
-      DB_CONNECT_TIMEOUT: "10s"
-      GIN_MODE: "release"
+      PORT: "${PORT:-8080}"
+      DATABASE_URL: "${DATABASE_URL:-postgres://admin:password@db:5432/cinema?sslmode=disable}"
+      DB_CONNECT_TIMEOUT: "${DB_CONNECT_TIMEOUT:-10s}"
+      FILMS_API_KEY: "${FILMS_API_KEY:-}"
+      API_TIMEOUT: "${API_TIMEOUT:-10s}"
 
 volumes:
   pgdata:
