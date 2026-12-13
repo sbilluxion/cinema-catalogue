@@ -103,7 +103,7 @@ func (in MovieInput) ValidateUserInput(now time.Time) (NewMovie, FieldErrors) {
 // ValidateFilm update movieData with api validated fields
 func (movieData *NewMovie) ValidateFilm(ctx context.Context, searcher *movieapi.MovieSearcher) error {
 	foundData, err := searcher.FindMovie(ctx, movieData.Title, movieData.Year)
-	movieData.PosterURL = "default poster directory" // здесь надо будет вставить дефолтную заглушку, когда она будет готова
+	movieData.PosterURL = ""
 
 	if err != nil {
 		movieData.IsValidated = false
@@ -113,7 +113,7 @@ func (movieData *NewMovie) ValidateFilm(ctx context.Context, searcher *movieapi.
 	movieData.Title = foundData.Title
 	movieData.IsValidated = true
 
-	if foundData.Poster != "" && foundData.Poster != "N/A" {
+	if foundData.Poster != "N/A" {
 		movieData.PosterURL = foundData.Poster
 	}
 
