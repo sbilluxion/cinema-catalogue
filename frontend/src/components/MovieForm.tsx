@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { ApiError, saveMovie } from '../api';
 import type { FieldErrors, Movie, MovieInput, Status } from '../types';
+import { GenreOptions } from './GenreOptions';
 import { Modal } from './Modal';
 
 interface Props {
@@ -68,20 +69,10 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
           <small id={titleCountId} className="character-count">{titleLength}/{MAX_TITLE_LENGTH}</small>
           <fieldset className="genres" aria-describedby={fields.genres ? errorId('genres') : undefined}>
             <legend>Жанры</legend>
-            <div className="genre-options">
-              {genres.map(genre => (
-                <label key={genre}>
-                  <input type="checkbox" checked={selectedGenres.includes(genre)}
-                    onChange={event => {
-                      setSelectedGenres(event.target.checked
-                        ? [...selectedGenres, genre]
-                        : selectedGenres.filter(value => value !== genre));
-                      clearError('genres');
-                    }} />
-                  {genre}
-                </label>
-              ))}
-            </div>
+            <GenreOptions genres={genres} selected={selectedGenres} onChange={values => {
+              setSelectedGenres(values);
+              clearError('genres');
+            }} />
             {errorFor('genres')}
           </fieldset>
           <div className="form-grid">
