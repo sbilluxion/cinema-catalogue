@@ -1,20 +1,25 @@
 import { useId, useState, type FormEvent } from 'react';
 import { ApiError, saveMovie } from '../api';
 import type { FieldErrors, Movie, MovieInput, Status } from '../types';
+import { GenreOptions } from './GenreOptions';
 import { Modal } from './Modal';
 
 interface Props {
   movie: Movie | null;
   genres: string[];
+  multipleGenres?: boolean;
   onClose: () => void;
   onSave: (movie: Movie) => void;
 }
 
 const MAX_TITLE_LENGTH = 200;
 
-export function MovieForm({ movie, genres, onClose, onSave }: Props) {
+export function MovieForm({ movie, genres, multipleGenres, onClose, onSave }: Props) {
   const [title, setTitle] = useState(movie?.title ?? '');
-  const [genre, setGenre] = useState(movie?.genre ?? genres[0] ?? '');
+  const [multiSelect, setMultiSelect] = useState(movie ? Array.isArray(movie.genres) : !!multipleGenres);
+  const [selectedGenres, setSelectedGenres] = useState(
+    movie?.genres ?? (multiSelect ? [] : [movie?.genre ?? genres[0] ?? ''])
+  );
   const [year, setYear] = useState(String(movie?.year ?? new Date().getUTCFullYear()));
   const [rating, setRating] = useState(movie?.status === 'watched' ? String(movie.rating ?? '') : '');
   const [status, setStatus] = useState<Status>(movie?.status ?? 'planned');
@@ -36,7 +41,8 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
     setFields({});
     setError('');
     const input: MovieInput = {
-      title, genre, status, comment,
+      title, status, comment,
+      ...(multiSelect ? { genres: selectedGenres } : { genre: selectedGenres[0] }),
       year: year.trim() ? Number(year) : null,
       rating: status === 'watched' && rating.trim() ? Number(rating) : null,
     };
@@ -44,6 +50,12 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
       const saved = await saveMovie(input, movie?.id);
       onSave(saved);
     } catch (failure) {
+      if (!movie && multipleGenres === undefined && !multiSelect &&
+          failure instanceof ApiError && failure.status === 400 && failure.code === 'invalid_json') {
+        setMultiSelect(true);
+        setError('Проверьте выбранные жанры и сохраните фильм ещё раз.');
+        return;
+      }
       if (failure instanceof ApiError) setFields(failure.fields);
       setError(failure instanceof Error ? failure.message : 'Не удалось сохранить фильм');
     } finally {
@@ -66,17 +78,25 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
             aria-describedby={fields.title ? `${errorId('title')} ${titleCountId}` : titleCountId} />
           {errorFor('title')}
           <small id={titleCountId} className="character-count">{titleLength}/{MAX_TITLE_LENGTH}</small>
+          {multiSelect && <fieldset className="genres" aria-describedby={fields.genres ? errorId('genres') : undefined}>
+            <legend>Жанры</legend>
+            <GenreOptions genres={genres} selected={selectedGenres} onChange={values => {
+              setSelectedGenres(values);
+              clearError('genres');
+            }} />
+            {errorFor('genres')}
+          </fieldset>}
           <div className="form-grid">
-            <div>
+            {!multiSelect && <div>
               <label htmlFor={`${prefix}-genre`}>Жанр</label>
-              <select id={`${prefix}-genre`} value={genre}
-                onChange={event => { setGenre(event.target.value); clearError('genre'); }}
+              <select id={`${prefix}-genre`} value={selectedGenres[0]}
+                onChange={event => { setSelectedGenres([event.target.value]); clearError('genre'); }}
                 aria-invalid={!!fields.genre} aria-describedby={fields.genre ? errorId('genre') : undefined}>
                 <option value="" disabled>Выберите жанр</option>
                 {genres.map(value => <option key={value} value={value}>{value}</option>)}
               </select>
               {errorFor('genre')}
-            </div>
+            </div>}
             <div>
               <label htmlFor={`${prefix}-status`}>Статус</label>
               <select id={`${prefix}-status`} value={status}

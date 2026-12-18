@@ -3,7 +3,12 @@ export type Status = 'watched' | 'planned';
 export interface Movie {
   id: number;
   title: string;
-  genre: string;
+  genre?: string;
+  genres?: string[];
+  poster_url?: string;
+  poster?: string;
+  is_validated?: boolean;
+  validated?: boolean;
   year: number;
   rating: number | null;
   status: Status;
@@ -11,14 +16,13 @@ export interface Movie {
   created_at: string;
 }
 
-export interface MovieInput {
+export type MovieInput = {
   title: string;
-  genre: string;
   year: number | null;
   rating: number | null;
   status: Status;
   comment: string;
-}
+} & ({ genre: string } | { genres: string[] });
 
 export interface MovieList {
   items: Movie[];
