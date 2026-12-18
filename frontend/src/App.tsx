@@ -16,7 +16,6 @@ export default function App() {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [count, setCount] = useState(0);
   const [genres, setGenres] = useState<string[]>([]);
-  const [multipleGenres, setMultipleGenres] = useState<boolean>();
   const [genreError, setGenreError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -53,7 +52,6 @@ export default function App() {
       if (id !== requestId.current) return;
       setMovies(result.items);
       setCount(result.count);
-      if (result.items.length) setMultipleGenres(Array.isArray(result.items[0].genres));
     }).catch(failure => {
       if (failure.name !== 'AbortError' && id === requestId.current) {
         const details = failure instanceof ApiError ? Object.values(failure.fields).join('; ') : '';
@@ -183,7 +181,7 @@ export default function App() {
           </ul>}
       </section>
     </main>
-    {editing !== undefined && <MovieForm movie={editing} genres={genres} multipleGenres={multipleGenres}
+    {editing !== undefined && <MovieForm movie={editing} genres={genres}
       onClose={() => setEditing(undefined)} onSave={() => refresh(editing
         ? 'Изменения сохранены' : 'Фильм добавлен. Если он не виден, проверьте фильтры.')} />}
     {selected && <Modal title={selected.title} onClose={() => setSelected(null)}>

@@ -7,14 +7,13 @@ import { Modal } from './Modal';
 interface Props {
   movie: Movie | null;
   genres: string[];
-  multipleGenres?: boolean;
   onClose: () => void;
   onSave: (movie: Movie) => void;
 }
 
 const MAX_TITLE_LENGTH = 200;
 
-export function MovieForm({ movie, genres, multipleGenres, onClose, onSave }: Props) {
+export function MovieForm({ movie, genres, onClose, onSave }: Props) {
   const [title, setTitle] = useState(movie?.title ?? '');
   const [selectedGenres, setSelectedGenres] = useState(movie?.genres ?? []);
   const [year, setYear] = useState(String(movie?.year ?? new Date().getUTCFullYear()));
@@ -46,12 +45,6 @@ export function MovieForm({ movie, genres, multipleGenres, onClose, onSave }: Pr
       const saved = await saveMovie(input, movie?.id);
       onSave(saved);
     } catch (failure) {
-      if (!movie && multipleGenres === undefined && !multiSelect &&
-          failure instanceof ApiError && failure.status === 400 && failure.code === 'invalid_json') {
-        setMultiSelect(true);
-        setError('Проверьте выбранные жанры и сохраните фильм ещё раз.');
-        return;
-      }
       if (failure instanceof ApiError) setFields(failure.fields);
       setError(failure instanceof Error ? failure.message : 'Не удалось сохранить фильм');
     } finally {

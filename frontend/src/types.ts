@@ -4,7 +4,6 @@ export interface Movie {
   id: number;
   title: string;
   genre?: string;
-  genres?: string[];
   poster_url?: string;
   poster?: string;
   is_validated?: boolean;
@@ -24,7 +23,7 @@ export type MovieInput = {
   rating: number | null;
   status: Status;
   comment: string;
-} & ({ genre: string } | { genres: string[] });
+};
 
 export interface MovieList {
   items: Movie[];
