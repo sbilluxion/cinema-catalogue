@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"testing"
 )
 
@@ -136,7 +135,7 @@ func TestMovieSearching(t *testing.T) {
 				query := r.URL.Query()
 				if r.Method != http.MethodGet ||
 					query.Get("t") != data.movieTitle ||
-					query.Get("y") != strconv.Itoa(data.movieYear) ||
+					query.Has("y") ||
 					query.Get("apikey") != "api key" {
 					t.Errorf("unexpected request: %s %s", r.Method, r.URL)
 				}
