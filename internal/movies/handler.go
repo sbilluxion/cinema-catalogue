@@ -8,6 +8,8 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -37,9 +39,30 @@ func (h *Handler) Register(rg *gin.RouterGroup) {
 	rg.DELETE("/movies/:id", h.delete)
 }
 
+func genreFilter(query url.Values, fields FieldErrors) []string {
+	var genres []string
+	for _, key := range []string{"genre", "genres"} {
+		for _, value := range query[key] {
+			if value == "" {
+				continue
+			}
+			for _, part := range strings.Split(value, ",") {
+				genre := strings.TrimSpace(part)
+				if !IsValidGenre(genre) {
+					fields[key] = "выберите жанры из списка"
+					continue
+				}
+				if !slices.Contains(genres, genre) {
+					genres = append(genres, genre)
+				}
+			}
+		}
+	}
+	return genres
+}
+
 // GET /api/movies?genre=&status=&q=&sort=
 //
-//	genre  — жанр из списка (необязательно)
 //	status — watched | planned | all (по умолчанию all)
 //	q      — подстрока названия, без учёта регистра (необязательно)
 //	sort   — asc | desc (по умолчанию desc, по пользовательской оценке)
@@ -47,15 +70,8 @@ func (h *Handler) Register(rg *gin.RouterGroup) {
 // Ответ: {"items": [...], "count": N}, где count — число фильмов в выборке.
 func (h *Handler) list(c *gin.Context) {
 	fields := FieldErrors{}
-	var p ListParams
-
-	if g := c.Query("genre"); g != "" {
-		if IsValidGenre(g) {
-			p.Genre = g
-		} else {
-			fields["genre"] = "выберите жанр из списка"
-		}
-	}
+	query := c.Request.URL.Query()
+	p := ListParams{Genres: genreFilter(query, fields)}
 
 	switch s := c.DefaultQuery("status", "all"); s {
 	case "all":
@@ -74,12 +90,11 @@ func (h *Handler) list(c *gin.Context) {
 		p.Query = q
 	}
 
-	switch s := c.DefaultQuery("sort", "desc"); s {
-	case "asc", "desc":
-		p.Sort = s
-	default:
-		fields["sort"] = "допустимые значения: asc, desc"
+	sort, err := parseRatingSort(query["sort"])
+	if err != nil {
+		fields["sort"] = err.Error()
 	}
+	p.Sort = sort
 
 	if len(fields) > 0 {
 		respondValidation(c, fields)
@@ -96,26 +111,19 @@ func (h *Handler) list(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items, "count": count})
 }
 
-// POST /api/movies
-// Тело: {"title", "genre", "year", "rating", "status", "comment"}.
-// Ответ: 201 и созданный фильм; ошибки ввода — 400 с полями.
-func (h *Handler) create(c *gin.Context) {
+func readMovieInput(c *gin.Context, now time.Time) (NewMovie, bool) {
 	var in MovieInput
-	fields := FieldErrors{}
+	dec := json.NewDecoder(c.Request.Body)
+	dec.DisallowUnknownFields()
+	err := dec.Decode(&in)
+	var typeErr *json.UnmarshalTypeError
+	if (err != nil && !errors.As(err, &typeErr)) || dec.Decode(new(json.RawMessage)) != io.EOF {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_json", "message": "ожидается один JSON-объект с полями формы"})
+		return NewMovie{}, false
+	}
 
-	if err := json.NewDecoder(c.Request.Body).Decode(&in); err != nil {
-		// Неверный тип значения (например, "rating": 7.5 или "year": "2000")
-		// не останавливает разбор: поле помечается ошибкой, остальные проверяются.
-		var typeErr *json.UnmarshalTypeError
-
-		if !errors.As(err, &typeErr) {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error":   "invalid_json",
-				"message": "тело запроса должно быть корректным JSON",
-			})
-			return
-		}
-
+	data, fields := in.ValidateUserInput(now)
+	if typeErr != nil {
 		field := typeErr.Field
 
 		if field == "" {
@@ -124,30 +132,31 @@ func (h *Handler) create(c *gin.Context) {
 
 		fields[field] = "неверный тип значения"
 	}
-
-	now := h.now()
-	newMovie, validationErrs := in.ValidateUserInput(now)
-
-	for name, msg := range validationErrs {
-		if _, already := fields[name]; !already {
-			fields[name] = msg
-		}
-	}
-
 	if len(fields) > 0 {
 		respondValidation(c, fields)
+		return NewMovie{}, false
+	}
+	return data, true
+}
+
+// POST /api/movies
+// Ответ: 201 и созданный фильм; ошибки ввода — 400 с полями.
+func (h *Handler) create(c *gin.Context) {
+	now := h.now()
+	newMovie, ok := readMovieInput(c, now)
+	if !ok {
 		return
 	}
+  
+  if !confirmed {
+    err := newMovie.ValidateFilm(c.Request.Context(), h.searcher)
 
-	if !in.ConfirmationStatus {
-		err := newMovie.ValidateFilm(c.Request.Context(), h.searcher)
-
-		if err != nil {
-			requestUserConfirmation(c, err)
-			return
-		}
-	}
-
+    if err != nil {
+        requestUserConfirmation(c, err)
+        return
+    }
+  }
+  
 	m, err := h.repo.Create(c.Request.Context(), newMovie, now)
 
 	if err != nil {
@@ -272,27 +281,8 @@ func (h *Handler) updateMovie(c *gin.Context) {
 	if !ok {
 		return
 	}
-
-	var in MovieInput
-	dec := json.NewDecoder(c.Request.Body)
-	dec.DisallowUnknownFields()
-	err := dec.Decode(&in)
-	var typeErr *json.UnmarshalTypeError
-
-	if errors.As(err, &typeErr) && typeErr.Field != "" {
-		respondValidation(c, FieldErrors{typeErr.Field: "неверный тип значения"})
-		return
-	}
-
-	if err != nil || dec.Decode(new(json.RawMessage)) != io.EOF {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_json", "message": "ожидается один JSON-объект с полями формы"})
-		return
-	}
-
-	data, fields := in.ValidateUserInput(h.now())
-
-	if len(fields) > 0 {
-		respondValidation(c, fields)
+	data, ok := readMovieInput(c, h.now())
+	if !ok {
 		return
 	}
 

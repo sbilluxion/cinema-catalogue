@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, deleteMovie, listGenres, listMovies } from './api';
+import { GenreOptions } from './components/GenreOptions';
 import { Modal } from './components/Modal';
 import { MovieForm } from './components/MovieForm';
-import type { Movie, Status } from './types';
+import { MovieDetails, MovieRow } from './components/MovieInfo';
+import type { Movie } from './types';
 
-const statusName = (status: Status) => status === 'watched' ? 'Посмотрел' : 'Запланировал';
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Не удалось загрузить данные';
 
 export default function App() {
   const [query, setQuery] = useState(() => window.location.search);
   const params = new URLSearchParams(query);
+  const selectedGenres = [...new Set([...params.getAll('genre'), ...params.getAll('genres')]
+    .flatMap(value => value.split(',')).map(value => value.trim()).filter(Boolean))];
   const [movies, setMovies] = useState<Movie[]>([]);
   const [count, setCount] = useState(0);
   const [genres, setGenres] = useState<string[]>([]);
@@ -46,7 +49,9 @@ export default function App() {
     setLoading(true);
     setError('');
     listMovies(query, controller.signal).then(result => {
-      if (id === requestId.current) { setMovies(result.items); setCount(result.count); }
+      if (id !== requestId.current) return;
+      setMovies(result.items);
+      setCount(result.count);
     }).catch(failure => {
       if (failure.name !== 'AbortError' && id === requestId.current) {
         const details = failure instanceof ApiError ? Object.values(failure.fields).join('; ') : '';
@@ -56,9 +61,7 @@ export default function App() {
     return () => controller.abort();
   }, [query, revision]);
 
-  function filter(key: string, value: string) {
-    const next = new URLSearchParams(window.location.search);
-    if (value) next.set(key, value); else next.delete(key);
+  function applyFilters(next: URLSearchParams) {
     const search = next.size ? `?${next}` : '';
     if (search === window.location.search) return;
     window.history.pushState(null, '', window.location.pathname + search);
@@ -66,10 +69,22 @@ export default function App() {
     setNotice('');
   }
 
+  function filter(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    applyFilters(next);
+  }
+
+  function filterGenres(values: string[]) {
+    const next = new URLSearchParams(params);
+    next.delete('genres');
+    next.delete('genre');
+    for (const genre of values) next.append('genre', genre);
+    applyFilters(next);
+  }
+
   function resetFilters() {
-    window.history.pushState(null, '', window.location.pathname);
-    setQuery('');
-    setNotice('');
+    applyFilters(new URLSearchParams());
   }
 
   function refresh(message: string) {
@@ -115,13 +130,28 @@ export default function App() {
             <input placeholder="Например, Матрица" maxLength={200} value={params.get('q') ?? ''}
               onChange={event => filter('q', event.target.value)} />
           </label>
-          <label>Жанр
-            <select value={params.get('genre') ?? ''} disabled={!genres.length}
-              onChange={event => filter('genre', event.target.value)}>
-              <option value="">Все жанры</option>
-              {genres.map(genre => <option key={genre} value={genre}>{genre}</option>)}
-            </select>
-          </label>
+          <div className="genre-filter">
+            <label htmlFor="genre-trigger">Жанры</label>
+            <button type="button" id="genre-trigger" popoverTarget="genre-picker" disabled={!genres.length}
+              title={selectedGenres.join(', ') || 'Все жанры'}>
+              <span>{selectedGenres[0] ?? 'Все жанры'}</span>
+              {selectedGenres.length > 1 && <span className="count">+{selectedGenres.length - 1}</span>}
+            </button>
+            <div id="genre-picker" popover="auto">
+              <fieldset>
+                <legend>Любой из выбранных жанров</legend>
+                <GenreOptions genres={genres} selected={selectedGenres} onChange={filterGenres} />
+              </fieldset>
+              <div className="genre-actions">
+                <button type="button" disabled={!selectedGenres.length} onClick={() => filterGenres([])}>
+                  Сбросить жанры
+                </button>
+                <button type="button" className="primary" popoverTarget="genre-picker" popoverTargetAction="hide">
+                  Готово
+                </button>
+              </div>
+            </div>
+          </div>
           <label>Статус
             <select value={params.get('status') ?? 'all'} onChange={event => filter('status', event.target.value)}>
               <option value="all">Все фильмы</option>
@@ -143,34 +173,21 @@ export default function App() {
         </div> : loading ? <p className="empty" role="status">Загрузка…</p>
           : !movies.length ? <div className="empty"><h3>Фильмы не найдены</h3>
             <p>{query ? 'Измените фильтры или добавьте фильм.' : 'Добавьте первый фильм.'}</p>
-          </div> : <div className="table-wrap"><table>
-            <thead><tr><th scope="col">Название</th><th scope="col">Жанр</th><th scope="col">Год</th>
-              <th scope="col">Оценка</th><th scope="col">Статус</th><th scope="col"><span className="sr-only">Действия</span></th></tr></thead>
-            <tbody>{movies.map(movie => <tr key={movie.id} className={movie.status === 'planned' ? 'planned' : ''}>
-              <td><button className="movie-title" onClick={() => setSelected(movie)}>{movie.title}</button></td>
-              <td>{movie.genre}</td><td>{movie.year}</td>
-              <td><span className="rating">★ {movie.rating}<small>/10</small></span></td>
-              <td><span className={`badge ${movie.status}`}>{statusName(movie.status)}</span></td>
-              <td className="actions">
-                <button disabled={!genres.length} onClick={() => setEditing(movie)} aria-label={`Изменить ${movie.title}`}>Изменить</button>
-                <button className="delete" onClick={() => { setDeleting(movie); setDeleteError(''); }}
-                  aria-label={`Удалить ${movie.title}`}>Удалить</button>
-              </td>
-            </tr>)}</tbody>
-          </table></div>}
+          </div> : <ul className="movie-list">
+            {movies.map(movie => <MovieRow key={movie.id} movie={movie}
+              onOpen={() => setSelected(movie)}
+              onEdit={genres.length ? () => setEditing(movie) : undefined}
+              onDelete={() => { setDeleting(movie); setDeleteError(''); }} />)}
+          </ul>}
       </section>
     </main>
     {editing !== undefined && <MovieForm movie={editing} genres={genres}
       onClose={() => setEditing(undefined)} onSave={() => refresh(editing
         ? 'Изменения сохранены' : 'Фильм добавлен. Если он не виден, проверьте фильтры.')} />}
     {selected && <Modal title={selected.title} onClose={() => setSelected(null)}>
-      <dl><dt>Жанр / год</dt><dd>{selected.genre} · {selected.year}</dd>
-        <dt>Оценка / статус</dt><dd>{selected.rating}/10 · {statusName(selected.status)}</dd>
-        <dt>Добавлен</dt><dd><time dateTime={selected.created_at}>{new Date(selected.created_at).toLocaleString('ru-RU')}</time></dd>
-        <dt>Комментарий</dt><dd className="comment">{selected.comment || 'Без комментария'}</dd></dl>
-      <button className="primary" disabled={!genres.length} onClick={() => {
+      <MovieDetails movie={selected} onEdit={genres.length ? () => {
         setEditing(selected); setSelected(null);
-      }}>Редактировать</button>
+      } : undefined} />
     </Modal>}
     {deleting && <Modal title="Удалить фильм?" onClose={() => setDeleting(null)} busy={deletingBusy}>
       <p>«{deleting.title}» будет удалён.</p>

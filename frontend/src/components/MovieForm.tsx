@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { ApiError, saveMovie } from '../api';
 import type { FieldErrors, Movie, MovieInput, Status } from '../types';
+import { GenreOptions } from './GenreOptions';
 import { Modal } from './Modal';
 
 interface Props {
@@ -10,11 +11,13 @@ interface Props {
   onSave: (movie: Movie) => void;
 }
 
+const MAX_TITLE_LENGTH = 200;
+
 export function MovieForm({ movie, genres, onClose, onSave }: Props) {
   const [title, setTitle] = useState(movie?.title ?? '');
-  const [genre, setGenre] = useState(movie?.genre ?? genres[0] ?? '');
+  const [selectedGenres, setSelectedGenres] = useState(movie?.genres ?? []);
   const [year, setYear] = useState(String(movie?.year ?? new Date().getUTCFullYear()));
-  const [rating, setRating] = useState(movie ? String(movie.rating) : '');
+  const [rating, setRating] = useState(movie?.status === 'watched' ? String(movie.rating ?? '') : '');
   const [status, setStatus] = useState<Status>(movie?.status ?? 'planned');
   const [comment, setComment] = useState(movie?.comment ?? '');
   const [fields, setFields] = useState<FieldErrors>({});
@@ -22,6 +25,8 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState('');
   const prefix = useId();
+  const titleCountId = `${prefix}-title-count`;
+  const titleLength = Array.from(title).length;
   const errorId = (name: string) => `${prefix}-${name}-error`;
   const errorFor = (name: string) => fields[name]
     ? <span id={errorId(name)} className="field-error">{fields[name]}</span> : null;
@@ -43,9 +48,9 @@ async function save(confirmed: boolean) {
     setFields({});
     setError('');
     const input: MovieInput = {
-      title, genre, status, comment,
+      title, genres: selectedGenres, status, comment,
       year: year.trim() ? Number(year) : null,
-      rating: rating.trim() ? Number(rating) : null,
+      rating: status === 'watched' && rating.trim() ? Number(rating) : null,
       confirmed_unvalidation: confirmed,
     };
     try {
@@ -74,25 +79,38 @@ async function save(confirmed: boolean) {
       <form onSubmit={submit} noValidate>
         <fieldset disabled={busy}>
           <label htmlFor={`${prefix}-title`}>Название</label>
-          <input id={`${prefix}-title`} autoFocus maxLength={200} value={title}
-            onChange={event => { setTitle(event.target.value); clearError('title'); setConfirmation('');}}
-            aria-invalid={!!fields.title} aria-describedby={fields.title ? errorId('title') : undefined} />
+          <input id={`${prefix}-title`} autoFocus value={title}
+            onChange={event => {
+              const characters = Array.from(event.target.value);
+              setTitle(characters.slice(0, MAX_TITLE_LENGTH).join(''));
+              clearError('title');
+              setConfirmation('');
+            }}
+            aria-invalid={!!fields.title}
+            aria-describedby={fields.title ? `${errorId('title')} ${titleCountId}` : titleCountId} />
           {errorFor('title')}
+          <small id={titleCountId} className="character-count">{titleLength}/{MAX_TITLE_LENGTH}</small>
+          <fieldset className="genres" aria-describedby={fields.genres ? errorId('genres') : undefined}>
+            <legend>Жанры</legend>
+            <GenreOptions genres={genres} selected={selectedGenres} onChange={values => {
+              setSelectedGenres(values);
+              clearError('genres');
+            }} />
+            {errorFor('genres')}
+          </fieldset>
           <div className="form-grid">
-            <div>
-              <label htmlFor={`${prefix}-genre`}>Жанр</label>
-              <select id={`${prefix}-genre`} value={genre}
-                onChange={event => { setGenre(event.target.value); clearError('genre'); }}
-                aria-invalid={!!fields.genre} aria-describedby={fields.genre ? errorId('genre') : undefined}>
-                <option value="" disabled>Выберите жанр</option>
-                {genres.map(value => <option key={value} value={value}>{value}</option>)}
-              </select>
-              {errorFor('genre')}
-            </div>
             <div>
               <label htmlFor={`${prefix}-status`}>Статус</label>
               <select id={`${prefix}-status`} value={status}
-                onChange={event => { setStatus(event.target.value as Status); clearError('status'); }}
+                onChange={event => {
+                  const nextStatus = event.target.value as Status;
+                  setStatus(nextStatus);
+                  clearError('status');
+                  if (nextStatus === 'planned') {
+                    setRating('');
+                    clearError('rating');
+                  }
+                }}
                 aria-invalid={!!fields.status} aria-describedby={fields.status ? errorId('status') : undefined}>
                 <option value="planned">Запланировал</option>
                 <option value="watched">Посмотрел</option>
@@ -107,13 +125,13 @@ async function save(confirmed: boolean) {
                 aria-invalid={!!fields.year} aria-describedby={fields.year ? errorId('year') : undefined} />
               {errorFor('year')}
             </div>
-            <div>
+            {status === 'watched' && <div>
               <label htmlFor={`${prefix}-rating`}>Оценка · 1–10</label>
-              <input id={`${prefix}-rating`} type="number" step="1" min={1} max={10} value={rating}
+              <input id={`${prefix}-rating`} type="number" step="1" min={1} max={10} value={rating} required
                 onChange={event => { setRating(event.target.value); clearError('rating'); }}
                 aria-invalid={!!fields.rating} aria-describedby={fields.rating ? errorId('rating') : undefined} />
               {errorFor('rating')}
-            </div>
+            </div>}
           </div>
           <label htmlFor={`${prefix}-comment`}>Комментарий</label>
           <textarea id={`${prefix}-comment`} rows={4} maxLength={1000} value={comment}
