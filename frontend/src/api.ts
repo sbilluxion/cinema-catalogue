@@ -1,7 +1,7 @@
 import type { FieldErrors, Movie, MovieInput, MovieList } from './types';
 
 export class ApiError extends Error {
-  constructor(message: string, public fields: FieldErrors = {}, public status = 0) {
+  constructor(message: string, public fields: FieldErrors = {}, public status = 0, public code = '') {
     super(message);
     this.name = 'ApiError';
   }
@@ -31,7 +31,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (init?.method === 'PUT' && [404, 405, 501].includes(response.status)) {
       message = 'Не удалось сохранить изменения. Редактирование пока недоступно или фильм удалён.';
     }
-    throw new ApiError(message, failure?.fields, response.status);
+    throw new ApiError(message, failure?.fields, response.status, failure?.error);
   }
   return body as T;
 }

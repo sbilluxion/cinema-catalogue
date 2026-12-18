@@ -3,9 +3,9 @@ import { ApiError, deleteMovie, listGenres, listMovies } from './api';
 import { GenreOptions } from './components/GenreOptions';
 import { Modal } from './components/Modal';
 import { MovieForm } from './components/MovieForm';
-import type { Movie, Status } from './types';
+import { MovieDetails, MovieRow } from './components/MovieInfo';
+import type { Movie } from './types';
 
-const statusName = (status: Status) => status === 'watched' ? 'Посмотрел' : 'Запланировал';
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Не удалось загрузить данные';
 
 export default function App() {
@@ -16,6 +16,7 @@ export default function App() {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [count, setCount] = useState(0);
   const [genres, setGenres] = useState<string[]>([]);
+  const [multipleGenres, setMultipleGenres] = useState<boolean>();
   const [genreError, setGenreError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -49,7 +50,10 @@ export default function App() {
     setLoading(true);
     setError('');
     listMovies(query, controller.signal).then(result => {
-      if (id === requestId.current) { setMovies(result.items); setCount(result.count); }
+      if (id !== requestId.current) return;
+      setMovies(result.items);
+      setCount(result.count);
+      if (result.items.length) setMultipleGenres(Array.isArray(result.items[0].genres));
     }).catch(failure => {
       if (failure.name !== 'AbortError' && id === requestId.current) {
         const details = failure instanceof ApiError ? Object.values(failure.fields).join('; ') : '';
@@ -171,61 +175,21 @@ export default function App() {
         </div> : loading ? <p className="empty" role="status">Загрузка…</p>
           : !movies.length ? <div className="empty"><h3>Фильмы не найдены</h3>
             <p>{query ? 'Измените фильтры или добавьте фильм.' : 'Добавьте первый фильм.'}</p>
-          </div> : <div className="table-wrap"><table>
-            <thead><tr><th scope="col">Название</th><th scope="col">Жанры</th><th scope="col">Год</th>
-              <th scope="col">Оценка</th><th scope="col">Статус</th><th scope="col"><span className="sr-only">Действия</span></th></tr></thead>
-            <tbody>{movies.map(movie => <tr key={movie.id} className={movie.status === 'planned' ? 'planned' : ''}>
-              <td><button className="movie-title" onClick={() => setSelected(movie)}>{movie.title}</button></td>
-              <td className="movie-genres">{movie.genres.join(', ')}</td><td>{movie.year}</td>
-              <td>{movie.rating === null ? '—' : <span className="rating">★ {movie.rating}<small>/10</small></span>}</td>
-              <td><span className={`badge ${movie.status}`}>{statusName(movie.status)}</span></td>
-              <td className="actions">
-                <button disabled={!genres.length} onClick={() => setEditing(movie)} aria-label={`Изменить ${movie.title}`}>Изменить</button>
-                <button className="delete" onClick={() => { setDeleting(movie); setDeleteError(''); }}
-                  aria-label={`Удалить ${movie.title}`}>Удалить</button>
-              </td>
-            </tr>)}</tbody>
-          </table></div>}
+          </div> : <ul className="movie-list">
+            {movies.map(movie => <MovieRow key={movie.id} movie={movie}
+              onOpen={() => setSelected(movie)}
+              onEdit={genres.length ? () => setEditing(movie) : undefined}
+              onDelete={() => { setDeleting(movie); setDeleteError(''); }} />)}
+          </ul>}
       </section>
     </main>
-    {editing !== undefined && <MovieForm movie={editing} genres={genres}
+    {editing !== undefined && <MovieForm movie={editing} genres={genres} multipleGenres={multipleGenres}
       onClose={() => setEditing(undefined)} onSave={() => refresh(editing
         ? 'Изменения сохранены' : 'Фильм добавлен. Если он не виден, проверьте фильтры.')} />}
     {selected && <Modal title={selected.title} onClose={() => setSelected(null)}>
-      <dl className="movie-details">
-        <div>
-          <dt>Год выпуска</dt>
-          <dd>{selected.year}</dd>
-        </div>
-        <div>
-          <dt>Статус</dt>
-          <dd><span className={`badge ${selected.status}`}>{statusName(selected.status)}</span></dd>
-        </div>
-        {selected.status === 'watched' && <div>
-          <dt>Оценка</dt>
-          <dd className="rating">{selected.rating === null ? 'Нет оценки' : <>
-            <span aria-hidden="true">★ </span>{selected.rating}<small>/10</small>
-          </>}</dd>
-        </div>}
-        <div className="detail-row">
-          <dt>Жанры</dt>
-          <dd className="genre-list">
-            {selected.genres.map(genre => <span key={genre}>{genre}</span>)}
-          </dd>
-        </div>
-        <div className="detail-row">
-          <dt>Комментарий</dt>
-          <dd className="comment">{selected.comment.trim() || 'Без комментария'}</dd>
-        </div>
-      </dl>
-      <div className="movie-footer">
-        <span>Добавлен <time dateTime={selected.created_at}>
-          {new Date(selected.created_at).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}
-        </time></span>
-        <button className="primary" disabled={!genres.length} onClick={() => {
-          setEditing(selected); setSelected(null);
-        }}>Редактировать</button>
-      </div>
+      <MovieDetails movie={selected} onEdit={genres.length ? () => {
+        setEditing(selected); setSelected(null);
+      } : undefined} />
     </Modal>}
     {deleting && <Modal title="Удалить фильм?" onClose={() => setDeleting(null)} busy={deletingBusy}>
       <p>«{deleting.title}» будет удалён.</p>
