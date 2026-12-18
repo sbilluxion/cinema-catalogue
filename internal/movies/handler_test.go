@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -46,7 +47,7 @@ func fieldErrors(t *testing.T, rec *httptest.ResponseRecorder) map[string]string
 }
 
 func TestPostRejectsFractionalRatingWithFieldMessage(t *testing.T) {
-	body := `{"title":"Матрица","genre":"фантастика","year":1999,"rating":7.5,"status":"watched"}`
+	body := `{"title":"Матрица","genres":["фантастика","боевик"],"year":1999,"rating":7.5,"status":"watched"}`
 	rec := doRequest(t, newTestRouter(), http.MethodPost, "/api/movies", body)
 
 	if rec.Code != http.StatusBadRequest {
@@ -58,14 +59,14 @@ func TestPostRejectsFractionalRatingWithFieldMessage(t *testing.T) {
 }
 
 func TestPostReportsAllInvalidFields(t *testing.T) {
-	body := `{"title":"","genre":"нет такого","year":1800,"rating":11,"status":"watched"}`
+	body := `{"title":"","genres":["драма","нет такого"],"year":1800,"rating":11,"status":"watched"}`
 	rec := doRequest(t, newTestRouter(), http.MethodPost, "/api/movies", body)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("статус: %d, ожидался 400", rec.Code)
 	}
 	fields := fieldErrors(t, rec)
-	for _, name := range []string{"title", "genre", "year", "rating"} {
+	for _, name := range []string{"title", "genres", "year", "rating"} {
 		if fields[name] == "" {
 			t.Errorf("нет ошибки для поля %s: %v", name, fields)
 		}
@@ -74,7 +75,7 @@ func TestPostReportsAllInvalidFields(t *testing.T) {
 
 func TestCreateAndUpdateRejectLongTitle(t *testing.T) {
 	router := newTestRouter()
-	body := fmt.Sprintf(`{"title":%q,"genre":"фантастика","year":1999,"rating":7,"status":"watched"}`,
+	body := fmt.Sprintf(`{"title":%q,"genres":["фантастика","боевик"],"year":1999,"rating":7,"status":"watched"}`,
 		strings.Repeat("я", 201))
 
 	for _, route := range []struct{ method, path string }{
@@ -143,7 +144,7 @@ func TestGetGenres(t *testing.T) {
 	})
 }
 
-const editBody = `{"title":" Матрица ","genre":"фантастика","year":1999,"rating":9,"status":"watched","comment":"Отлично"}`
+const editBody = `{"title":" Матрица ","genres":["фантастика","боевик"],"year":1999,"rating":9,"status":"watched","comment":"Отлично"}`
 
 func TestMovieInputHTTP(t *testing.T) {
 	r := newTestRouter()
@@ -162,6 +163,60 @@ func TestMovieInputHTTP(t *testing.T) {
 		}
 		if tc.field != "" && fieldErrors(t, rec)[tc.field] == "" {
 			t.Errorf("нет ошибки %s: %s", tc.field, rec.Body)
+		}
+	}
+}
+
+func TestGenreFilter(t *testing.T) {
+	for _, tc := range []struct {
+		query string
+		want  []string
+	}{
+		{"genre=", nil},
+		{"genre=драма", []string{"драма"}},
+		{"genre=драма&genre=боевик", []string{"драма", "боевик"}},
+		{"genres=драма,+боевик", []string{"драма", "боевик"}},
+		{"genre=драма&genres=драма,боевик", []string{"драма", "боевик"}},
+	} {
+		query, err := url.ParseQuery(tc.query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fields := FieldErrors{}
+		if got := genreFilter(query, fields); !slices.Equal(got, tc.want) || len(fields) != 0 {
+			t.Errorf("%s: жанры %v, ошибки %v", tc.query, got, fields)
+		}
+	}
+}
+
+func TestListRejectsInvalidSecondGenre(t *testing.T) {
+	router := newTestRouter()
+	for key, query := range map[string]string{
+		"genre":  "genre=драма&genre=нет",
+		"genres": "genres=драма,нет",
+	} {
+		rec := doRequest(t, router, http.MethodGet, "/api/movies?"+query, "")
+		if rec.Code != http.StatusBadRequest || fieldErrors(t, rec)[key] == "" {
+			t.Errorf("%s: %d %s", query, rec.Code, rec.Body)
+		}
+	}
+}
+
+func TestCreateAndUpdateRejectInvalidGenres(t *testing.T) {
+	router := newTestRouter()
+	for method, path := range map[string]string{"POST": "/api/movies", "PUT": "/api/movies/1"} {
+		for _, genres := range []string{`null`, `[]`, `"драма"`, `["драма",1]`, `["драма","драма"]`, `["драма","нет"]`} {
+			body := strings.Replace(editBody, `["фантастика","боевик"]`, genres, 1)
+			rec := doRequest(t, router, method, path, body)
+			if rec.Code != http.StatusBadRequest || fieldErrors(t, rec)["genres"] == "" {
+				t.Errorf("%s %s: %d %s", method, genres, rec.Code, rec.Body)
+			}
+		}
+		for _, body := range []string{editBody + "{}", strings.Replace(editBody, `"genres"`, `"genre"`, 1)} {
+			rec := doRequest(t, router, method, path, body)
+			if rec.Code != http.StatusBadRequest {
+				t.Errorf("%s %s: %d %s", method, body, rec.Code, rec.Body)
+			}
 		}
 	}
 }

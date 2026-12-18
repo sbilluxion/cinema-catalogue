@@ -3,7 +3,7 @@ export type Status = 'watched' | 'planned';
 export interface Movie {
   id: number;
   title: string;
-  genre: string;
+  genres: string[];
   year: number;
   rating: number | null;
   status: Status;
@@ -13,7 +13,7 @@ export interface Movie {
 
 export interface MovieInput {
   title: string;
-  genre: string;
+  genres: string[];
   year: number | null;
   rating: number | null;
   status: Status;

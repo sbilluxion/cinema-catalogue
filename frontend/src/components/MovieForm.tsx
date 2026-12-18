@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { ApiError, saveMovie } from '../api';
 import type { FieldErrors, Movie, MovieInput, Status } from '../types';
+import { GenreOptions } from './GenreOptions';
 import { Modal } from './Modal';
 
 interface Props {
@@ -14,7 +15,7 @@ const MAX_TITLE_LENGTH = 200;
 
 export function MovieForm({ movie, genres, onClose, onSave }: Props) {
   const [title, setTitle] = useState(movie?.title ?? '');
-  const [genre, setGenre] = useState(movie?.genre ?? genres[0] ?? '');
+  const [selectedGenres, setSelectedGenres] = useState(movie?.genres ?? []);
   const [year, setYear] = useState(String(movie?.year ?? new Date().getUTCFullYear()));
   const [rating, setRating] = useState(movie?.status === 'watched' ? String(movie.rating ?? '') : '');
   const [status, setStatus] = useState<Status>(movie?.status ?? 'planned');
@@ -36,7 +37,7 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
     setFields({});
     setError('');
     const input: MovieInput = {
-      title, genre, status, comment,
+      title, genres: selectedGenres, status, comment,
       year: year.trim() ? Number(year) : null,
       rating: status === 'watched' && rating.trim() ? Number(rating) : null,
     };
@@ -66,17 +67,15 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
             aria-describedby={fields.title ? `${errorId('title')} ${titleCountId}` : titleCountId} />
           {errorFor('title')}
           <small id={titleCountId} className="character-count">{titleLength}/{MAX_TITLE_LENGTH}</small>
+          <fieldset className="genres" aria-describedby={fields.genres ? errorId('genres') : undefined}>
+            <legend>Жанры</legend>
+            <GenreOptions genres={genres} selected={selectedGenres} onChange={values => {
+              setSelectedGenres(values);
+              clearError('genres');
+            }} />
+            {errorFor('genres')}
+          </fieldset>
           <div className="form-grid">
-            <div>
-              <label htmlFor={`${prefix}-genre`}>Жанр</label>
-              <select id={`${prefix}-genre`} value={genre}
-                onChange={event => { setGenre(event.target.value); clearError('genre'); }}
-                aria-invalid={!!fields.genre} aria-describedby={fields.genre ? errorId('genre') : undefined}>
-                <option value="" disabled>Выберите жанр</option>
-                {genres.map(value => <option key={value} value={value}>{value}</option>)}
-              </select>
-              {errorFor('genre')}
-            </div>
             <div>
               <label htmlFor={`${prefix}-status`}>Статус</label>
               <select id={`${prefix}-status`} value={status}
