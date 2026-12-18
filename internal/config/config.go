@@ -33,9 +33,9 @@ func ParseTimeout(timeoutObject *string, found bool) (time.Duration, error) {
 	parsedTimeout, err := time.ParseDuration(*timeoutObject)
 
 	if err != nil {
-		return 0, fmt.Errorf("cannot parse DB_CONNECT_TIMEOUT: %w", err)
+		return 0, fmt.Errorf("cannot parse CONNECT_TIMEOUT: %w", err)
 	} else if minTimeout > parsedTimeout || parsedTimeout > maxTimeout {
-		return 0, fmt.Errorf("invalid DB_CONNECT_TIMEOUT value")
+		return 0, fmt.Errorf("invalid CONNECT_TIMEOUT value")
 	}
 
 	return parsedTimeout, nil
