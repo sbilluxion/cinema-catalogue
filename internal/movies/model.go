@@ -57,7 +57,7 @@ func IsValidGenre(g string) bool {
 type Movie struct {
 	ID      int64     `json:"id"`
 	Title   string    `json:"title"`
-	Genre   string    `json:"genre"`
+	Genres  []string  `json:"genres"`
 	Year    int       `json:"year"`
 	Rating  *int      `json:"rating"`
 	Status  string    `json:"status"`

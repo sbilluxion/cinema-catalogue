@@ -9,6 +9,7 @@ export interface Movie {
   poster?: string;
   is_validated?: boolean;
   validated?: boolean;
+  genres: string[];
   year: number;
   rating: number | null;
   status: Status;
@@ -18,6 +19,7 @@ export interface Movie {
 
 export type MovieInput = {
   title: string;
+  genres: string[];
   year: number | null;
   rating: number | null;
   status: Status;

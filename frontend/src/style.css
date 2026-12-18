@@ -82,3 +82,121 @@ dialog h2,dialog p{overflow-wrap:anywhere}
   .genre-options { grid-template-columns: 1fr }
   .form-grid { grid-template-columns: 1fr }
 }
+
+.genres { margin-top: 12px; min-width: 0; }
+.genres legend { padding: 0; font-size: 12px; font-weight: 600; }
+.genre-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-top: 10px; }
+.genre-options label { flex-direction: row; align-items: center; cursor: pointer; font-weight: 400; }
+.genre-options input { width: auto; margin: 0; accent-color: #254d40; }
+.movie-genres { white-space: normal; max-width: 220px; line-height: 1.5; }
+
+.genre-filter { flex: 1; min-width: 0; }
+.genre-filter > label { cursor: pointer; }
+#genre-trigger {
+  anchor-name: --genre-trigger;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-top: 8px;
+  padding: 0 12px;
+  height: 41px;
+  border: 1px solid #dce1db;
+  border-radius: 6px;
+  background: #fafbf8;
+  color: #253b34;
+}
+#genre-trigger span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#genre-trigger::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  margin: 0 0 3px auto;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+#genre-trigger .count { flex: none; margin-right: 8px; background: #254d40; color: white; }
+.genre-filter:has(:popover-open) #genre-trigger { border-color: #7f9e89; }
+.genre-filter:has(:popover-open) #genre-trigger::after { transform: rotate(225deg); margin-bottom: -3px; }
+#genre-picker {
+  width: min(386px, 100% - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 16px;
+  border: 1px solid #dce2da;
+  border-radius: 10px;
+  color: #243634;
+  box-shadow: 0 10px 32px #15251a26;
+}
+#genre-picker legend { padding: 0; font-size: 13px; font-weight: 600; }
+#genre-picker .genre-options { gap: 2px 6px; }
+#genre-picker label { padding: 9px 5px; font-size: 13px; border-radius: 5px; }
+#genre-picker label:hover, #genre-picker label:has(:checked) { background: #eaf1e9; }
+#genre-picker input { width: 16px; height: 16px; }
+.genre-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e6e9e3;
+}
+.genre-actions button { font-size: 13px; }
+.genre-actions button:disabled { cursor: default; }
+#genre-picker::backdrop { background: #11281e66; }
+@supports (position-area: bottom) {
+  @media (min-width: 801px) and (min-height: 800px) {
+    #genre-picker {
+      position-anchor: --genre-trigger;
+      position-area: bottom;
+      position-try-fallbacks: flip-block;
+      width: 386px;
+      margin: 6px auto;
+    }
+    #genre-picker::backdrop { background: transparent; }
+  }
+}
+@media (max-width: 800px) {
+  .genre-filter { flex: 1 1 40%; }
+}
+@media (max-width: 370px) {
+  #genre-picker { padding: 12px; }
+  #genre-picker .genre-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #genre-picker label { padding-inline: 2px; gap: 4px; font-size: 12px; hyphens: auto; }
+}
+
+.movie-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 22px 12px;
+  margin: 0;
+}
+.movie-details .detail-row { grid-column: 1 / -1; min-width: 0; }
+.movie-details dt { margin: 0 0 7px; color: #586d62; font-size: 12px; }
+.movie-details dd { margin: 0; }
+.movie-details .badge { display: inline-block; font-size: 12px; padding: 3px 8px; }
+.movie-details .planned { color: #495449; }
+.movie-details .rating { font-size: 16px; }
+.movie-details .rating small { color: #666f65; font-size: 12px; }
+.genre-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.genre-list span {
+  padding: 3px 10px;
+  border: 1px solid #dce2da;
+  border-radius: 16px;
+  background: #f6f7f3;
+  font-size: 13px;
+}
+.movie-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  border-top: 1px solid #e6e9e3;
+  margin-top: 24px;
+  padding-top: 18px;
+}
+.movie-footer span { font-size: 12px; color: #586d62; }
+@media (max-width: 480px) {
+  dialog:has(.movie-details) { padding: 18px; }
+  .movie-footer button { width: 100%; }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, deleteMovie, listGenres, listMovies } from './api';
+import { GenreOptions } from './components/GenreOptions';
 import { Modal } from './components/Modal';
 import { MovieForm } from './components/MovieForm';
 import { MovieDetails, MovieRow } from './components/MovieInfo';
@@ -10,6 +11,8 @@ const errorMessage = (error: unknown) => error instanceof Error ? error.message 
 export default function App() {
   const [query, setQuery] = useState(() => window.location.search);
   const params = new URLSearchParams(query);
+  const selectedGenres = [...new Set([...params.getAll('genre'), ...params.getAll('genres')]
+    .flatMap(value => value.split(',')).map(value => value.trim()).filter(Boolean))];
   const [movies, setMovies] = useState<Movie[]>([]);
   const [count, setCount] = useState(0);
   const [genres, setGenres] = useState<string[]>([]);
@@ -60,9 +63,7 @@ export default function App() {
     return () => controller.abort();
   }, [query, revision]);
 
-  function filter(key: string, value: string) {
-    const next = new URLSearchParams(window.location.search);
-    if (value) next.set(key, value); else next.delete(key);
+  function applyFilters(next: URLSearchParams) {
     const search = next.size ? `?${next}` : '';
     if (search === window.location.search) return;
     window.history.pushState(null, '', window.location.pathname + search);
@@ -70,10 +71,22 @@ export default function App() {
     setNotice('');
   }
 
+  function filter(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    applyFilters(next);
+  }
+
+  function filterGenres(values: string[]) {
+    const next = new URLSearchParams(params);
+    next.delete('genres');
+    next.delete('genre');
+    for (const genre of values) next.append('genre', genre);
+    applyFilters(next);
+  }
+
   function resetFilters() {
-    window.history.pushState(null, '', window.location.pathname);
-    setQuery('');
-    setNotice('');
+    applyFilters(new URLSearchParams());
   }
 
   function refresh(message: string) {
@@ -119,13 +132,28 @@ export default function App() {
             <input placeholder="Например, Матрица" maxLength={200} value={params.get('q') ?? ''}
               onChange={event => filter('q', event.target.value)} />
           </label>
-          <label>Жанр
-            <select value={params.get('genre') ?? ''} disabled={!genres.length}
-              onChange={event => filter('genre', event.target.value)}>
-              <option value="">Все жанры</option>
-              {genres.map(genre => <option key={genre} value={genre}>{genre}</option>)}
-            </select>
-          </label>
+          <div className="genre-filter">
+            <label htmlFor="genre-trigger">Жанры</label>
+            <button type="button" id="genre-trigger" popoverTarget="genre-picker" disabled={!genres.length}
+              title={selectedGenres.join(', ') || 'Все жанры'}>
+              <span>{selectedGenres[0] ?? 'Все жанры'}</span>
+              {selectedGenres.length > 1 && <span className="count">+{selectedGenres.length - 1}</span>}
+            </button>
+            <div id="genre-picker" popover="auto">
+              <fieldset>
+                <legend>Любой из выбранных жанров</legend>
+                <GenreOptions genres={genres} selected={selectedGenres} onChange={filterGenres} />
+              </fieldset>
+              <div className="genre-actions">
+                <button type="button" disabled={!selectedGenres.length} onClick={() => filterGenres([])}>
+                  Сбросить жанры
+                </button>
+                <button type="button" className="primary" popoverTarget="genre-picker" popoverTargetAction="hide">
+                  Готово
+                </button>
+              </div>
+            </div>
+          </div>
           <label>Статус
             <select value={params.get('status') ?? 'all'} onChange={event => filter('status', event.target.value)}>
               <option value="all">Все фильмы</option>
