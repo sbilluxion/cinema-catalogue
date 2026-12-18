@@ -1,6 +1,7 @@
 package movies
 
 import (
+	"cinema-catalogue/internal/movieapi"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -18,7 +19,7 @@ import (
 func newTestRouter() *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	NewHandler(NewRepo(nil)).Register(r.Group("/api"))
+	NewHandler(NewRepo(nil), &movieapi.MovieSearcher{}).Register(r.Group("/api"))
 	return r
 }
 
@@ -44,6 +45,26 @@ func fieldErrors(t *testing.T, rec *httptest.ResponseRecorder) map[string]string
 		t.Fatalf("ожидалась validation_error, получено %q", resp.Error)
 	}
 	return resp.Fields
+}
+
+func TestPostRequiresConfirmationWhenAPIUnavailable(t *testing.T) {
+	request := doRequest(t, newTestRouter(), http.MethodPost, "/api/movies", editBody)
+
+	if request.Code != http.StatusConflict {
+		t.Fatalf("статус: %d, ожидался 409, тело: %s", request.Code, request.Body.String())
+	}
+
+	var resp struct {
+		Error string `json:"error"`
+	}
+
+	if err := json.Unmarshal(request.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("ответ не JSON: %v, тело: %s", err, request.Body.String())
+	}
+
+	if resp.Error != "api_unavailable" {
+		t.Errorf("код: %q, ожидался api_unavailable", resp.Error)
+	}
 }
 
 func TestPostRejectsFractionalRatingWithFieldMessage(t *testing.T) {

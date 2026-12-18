@@ -200,3 +200,13 @@ dialog h2,dialog p{overflow-wrap:anywhere}
   dialog:has(.movie-details) { padding: 18px; }
   .movie-footer button { width: 100%; }
 }
+.confirmation-message {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border: 1px solid #e8c77a;
+  border-radius: 10px;
+  background-color: #fff8e6;
+  color: #805b16;
+  font-size: 14px;
+  line-height: 1.5;
+}

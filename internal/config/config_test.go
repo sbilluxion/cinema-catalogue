@@ -13,11 +13,13 @@ type expect struct {
 }
 
 type testData struct {
-	name          string
-	port          string
-	dbURL         string
-	dbConnectTime string
-	expectation   expect
+	name              string
+	port              string
+	dbURL             string
+	dbConnectTimeout  string
+	apiConnectTimeout string
+	apiKey            string
+	expectation       expect
 }
 
 func prepairData(t *testing.T, key string, value string) {
@@ -34,112 +36,138 @@ func prepairData(t *testing.T, key string, value string) {
 func TestLoad(t *testing.T) {
 	tests := []testData{
 		{
-			name:          "default variables",
-			port:          "",
-			dbURL:         "dburl",
-			dbConnectTime: "",
+			name:              "default variables",
+			port:              "",
+			dbURL:             "dburl",
+			dbConnectTimeout:  "",
+			apiKey:            "",
+			apiConnectTimeout: "",
 			expectation: expect{
 				cfg: Config{
-					Port:             "8080",
-					DatabaseURL:      "dburl",
-					DBConnectTimeout: 10 * time.Second,
+					Port:              "8080",
+					DatabaseURL:       "dburl",
+					APIKey:            "",
+					DBConnectTimeout:  10 * time.Second,
+					APIConnectTimeout: 10 * time.Second,
 				},
 				isErr: false,
 			},
 		},
 		{
-			name:          "custom port",
-			port:          "9090",
-			dbURL:         "dburl",
-			dbConnectTime: "",
+			name:              "custom port",
+			port:              "9090",
+			dbURL:             "dburl",
+			dbConnectTimeout:  "",
+			apiKey:            "",
+			apiConnectTimeout: "",
 			expectation: expect{
 				cfg: Config{
-					Port:             "9090",
-					DatabaseURL:      "dburl",
-					DBConnectTimeout: 10 * time.Second,
+					Port:              "9090",
+					DatabaseURL:       "dburl",
+					APIKey:            "",
+					DBConnectTimeout:  10 * time.Second,
+					APIConnectTimeout: 10 * time.Second,
 				},
 				isErr: false,
 			},
 		},
 		{
-			name:          "negative port",
-			port:          "-8080",
-			dbURL:         "",
-			dbConnectTime: "",
+			name:              "negative port",
+			port:              "-8080",
+			dbURL:             "dburl",
+			dbConnectTimeout:  "",
+			apiKey:            "",
+			apiConnectTimeout: "",
 			expectation: expect{
 				cfg:   Config{},
 				isErr: true,
 			},
 		},
 		{
-			name:          "too big port",
-			port:          "90000",
-			dbURL:         "",
-			dbConnectTime: "",
+			name:              "too big port",
+			port:              "90000",
+			dbURL:             "dburl",
+			dbConnectTimeout:  "",
+			apiKey:            "",
+			apiConnectTimeout: "",
 			expectation: expect{
 				cfg:   Config{},
 				isErr: true,
 			},
 		},
 		{
-			name:          "not digit port",
-			port:          "a8gv3",
-			dbURL:         "",
-			dbConnectTime: "",
+			name:              "not digit port",
+			port:              "a8gv3",
+			dbURL:             "dburl",
+			dbConnectTimeout:  "",
+			apiKey:            "",
+			apiConnectTimeout: "",
 			expectation: expect{
 				cfg:   Config{},
 				isErr: true,
 			},
 		},
 		{
-			name:          "missing dburl",
-			port:          "",
-			dbURL:         "",
-			dbConnectTime: "",
+			name:              "missing dburl",
+			port:              "",
+			dbURL:             "",
+			dbConnectTimeout:  "",
+			apiKey:            "",
+			apiConnectTimeout: "",
 			expectation: expect{
 				cfg:   Config{},
 				isErr: true,
 			},
 		},
 		{
-			name:          "too low db connection time",
-			port:          "",
-			dbURL:         "dburl",
-			dbConnectTime: "0s",
+			name:              "too low db connection time",
+			port:              "",
+			dbURL:             "dburl",
+			dbConnectTimeout:  "0s",
+			apiKey:            "",
+			apiConnectTimeout: "",
 			expectation: expect{
 				cfg:   Config{},
 				isErr: true,
 			},
 		},
 		{
-			name:          "too big db connection time",
-			port:          "",
-			dbURL:         "dburl",
-			dbConnectTime: "24h",
+			name:              "too big db connection time",
+			port:              "",
+			dbURL:             "dburl",
+			dbConnectTimeout:  "24h",
+			apiKey:            "",
+			apiConnectTimeout: "",
 			expectation: expect{
 				cfg:   Config{},
 				isErr: true,
 			},
 		},
 		{
-			name:          "custom db connection time",
-			port:          "",
-			dbURL:         "dburl",
-			dbConnectTime: "20s",
+			name:              "custom db connection time",
+			port:              "",
+			dbURL:             "dburl",
+			dbConnectTimeout:  "20s",
+			apiKey:            "",
+			apiConnectTimeout: "",
 			expectation: expect{
 				cfg: Config{
-					Port:             "8080",
-					DatabaseURL:      "dburl",
-					DBConnectTimeout: 20 * time.Second,
+					Port:              "8080",
+					DatabaseURL:       "dburl",
+					APIKey:            "",
+					DBConnectTimeout:  20 * time.Second,
+					APIConnectTimeout: 10 * time.Second,
 				},
 				isErr: false,
 			},
 		},
 		{
-			name:          "not time db connection time",
-			port:          "",
-			dbURL:         "dburl",
-			dbConnectTime: "ada1231cas",
+			name:              "not time db connection time",
+			port:              "",
+			dbURL:             "dburl",
+			dbConnectTimeout:  "ada1231cas",
+			apiKey:            "",
+			apiConnectTimeout: "",
 			expectation: expect{
 				cfg:   Config{},
 				isErr: true,
@@ -151,7 +179,9 @@ func TestLoad(t *testing.T) {
 		t.Run(data.name, func(t *testing.T) {
 			prepairData(t, "PORT", data.port)
 			prepairData(t, "DATABASE_URL", data.dbURL)
-			prepairData(t, "DB_CONNECT_TIMEOUT", data.dbConnectTime)
+			prepairData(t, "DB_CONNECT_TIMEOUT", data.dbConnectTimeout)
+			prepairData(t, "FILMS_API_KEY", data.apiKey)
+			prepairData(t, "API_TIMEOUT", data.apiConnectTimeout)
 
 			cfg, err := Load()
 

@@ -63,6 +63,8 @@ type Movie struct {
 	Status  string    `json:"status"`
 	Comment string    `json:"comment"`
 	AddedAt time.Time `json:"created_at"`
+  PosterURL   string `json:"poster_url"`
+  IsValidated bool   `json:"is_validated"`
 }
 
 var ErrNotFound = errors.New("movie not found")

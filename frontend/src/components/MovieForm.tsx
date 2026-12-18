@@ -23,6 +23,7 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
   const [fields, setFields] = useState<FieldErrors>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirmation, setConfirmation] = useState('');
   const prefix = useId();
   const titleCountId = `${prefix}-title-count`;
   const titleLength = Array.from(title).length;
@@ -32,19 +33,40 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
   const clearError = (name: string) => setFields(current => ({ ...current, [name]: '' }));
 
   async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
+  event.preventDefault();
+
+  if (confirmation || busy) return;
+
+  await save(false);
+}
+
+async function save(confirmed: boolean) {
+  if (busy) return;
+
+  setBusy(true);
+  setConfirmation('');
     setFields({});
     setError('');
     const input: MovieInput = {
       title, genres: selectedGenres, status, comment,
       year: year.trim() ? Number(year) : null,
       rating: status === 'watched' && rating.trim() ? Number(rating) : null,
+      confirmed_unvalidation: confirmed,
     };
     try {
       const saved = await saveMovie(input, movie?.id);
       onSave(saved);
     } catch (failure) {
+      if (
+        failure instanceof ApiError &&
+        failure.status === 409 &&
+        (failure.code === 'api_unavailable' || failure.code === 'not_found') &&
+        movie === null
+      ) {
+        setConfirmation(failure.message);
+        return;
+      }
+
       if (failure instanceof ApiError) setFields(failure.fields);
       setError(failure instanceof Error ? failure.message : 'Не удалось сохранить фильм');
     } finally {
@@ -62,6 +84,7 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
               const characters = Array.from(event.target.value);
               setTitle(characters.slice(0, MAX_TITLE_LENGTH).join(''));
               clearError('title');
+              setConfirmation('');
             }}
             aria-invalid={!!fields.title}
             aria-describedby={fields.title ? `${errorId('title')} ${titleCountId}` : titleCountId} />
@@ -98,7 +121,7 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
               <label htmlFor={`${prefix}-year`}>Год</label>
               <input id={`${prefix}-year`} type="number" step="1" min={1895}
                 max={new Date().getUTCFullYear() + (status === 'planned' ? 2 : 0)} value={year}
-                onChange={event => { setYear(event.target.value); clearError('year'); }}
+                onChange={event => { setYear(event.target.value); clearError('year'); setConfirmation('');}}
                 aria-invalid={!!fields.year} aria-describedby={fields.year ? errorId('year') : undefined} />
               {errorFor('year')}
             </div>
@@ -118,9 +141,35 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
           <small className="character-count">{comment.length}/1000</small>
           {error && <p role="alert" className="field-error">{error}</p>}
           {fields.body && <p className="field-error">{fields.body}</p>}
+          {confirmation && (
+            <p className="confirmation-message" role="alert">
+              {confirmation}
+            </p>
+          )}
           <div className="modal-actions">
-            <button type="button" onClick={onClose}>Отмена</button>
-            <button className="primary" type="submit">{busy ? 'Сохранение…' : 'Сохранить фильм'}</button>
+            {confirmation ? (
+              <>
+                <button type="button" onClick={() => setConfirmation('')}>
+                  Вернуться
+                </button>
+                <button
+                  className="primary"
+                  type="button"
+                  onClick={() => save(true)}
+                >
+                  Добавить без проверки
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" onClick={onClose}>
+                  Отмена
+                </button>
+                <button className="primary" type="submit">
+                  {busy ? 'Сохранение…' : 'Сохранить фильм'}
+                </button>
+              </>
+            )}
           </div>
         </fieldset>
       </form>
