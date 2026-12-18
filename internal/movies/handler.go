@@ -111,7 +111,7 @@ func (h *Handler) list(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items, "count": count})
 }
 
-func readMovieInput(c *gin.Context, now time.Time) (NewMovie, bool) {
+func readMovieInput(c *gin.Context, now time.Time) (NewMovie, bool, bool) {
 	var in MovieInput
 	dec := json.NewDecoder(c.Request.Body)
 	dec.DisallowUnknownFields()
@@ -119,7 +119,7 @@ func readMovieInput(c *gin.Context, now time.Time) (NewMovie, bool) {
 	var typeErr *json.UnmarshalTypeError
 	if (err != nil && !errors.As(err, &typeErr)) || dec.Decode(new(json.RawMessage)) != io.EOF {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_json", "message": "ожидается один JSON-объект с полями формы"})
-		return NewMovie{}, false
+		return NewMovie{}, false, false
 	}
 
 	data, fields := in.ValidateUserInput(now)
@@ -134,16 +134,16 @@ func readMovieInput(c *gin.Context, now time.Time) (NewMovie, bool) {
 	}
 	if len(fields) > 0 {
 		respondValidation(c, fields)
-		return NewMovie{}, false
+		return NewMovie{}, false, false
 	}
-	return data, true
+	return data, in.ConfirmationStatus, true
 }
 
 // POST /api/movies
 // Ответ: 201 и созданный фильм; ошибки ввода — 400 с полями.
 func (h *Handler) create(c *gin.Context) {
 	now := h.now()
-	newMovie, ok := readMovieInput(c, now)
+	newMovie, confirmed, ok := readMovieInput(c, now)
 	if !ok {
 		return
 	}
@@ -281,7 +281,7 @@ func (h *Handler) updateMovie(c *gin.Context) {
 	if !ok {
 		return
 	}
-	data, ok := readMovieInput(c, h.now())
+	data, _, ok := readMovieInput(c, h.now())
 	if !ok {
 		return
 	}

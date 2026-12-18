@@ -79,12 +79,12 @@ func TestValidateTitle(t *testing.T) {
 	}
 
 	in.Title = strings.Repeat("я", 201)
-	if _, errs := in..ValidateUserInput(testNow); errs["title"] == "" {
+	if _, errs := in.ValidateUserInput(testNow); errs["title"] == "" {
 		t.Error("название длиннее 200 символов должно отклоняться")
 	}
 
 	in.Title = strings.Repeat("я", 200)
-	if _, errs := in..ValidateUserInput(testNow); errs["title"] != "" {
+	if _, errs := in.ValidateUserInput(testNow); errs["title"] != "" {
 		t.Error("название ровно 200 символов должно проходить")
 	}
 }
@@ -117,7 +117,7 @@ func TestValidateYear(t *testing.T) {
 func TestValidateGenres(t *testing.T) {
 	in := validInput()
 	in.Genres = []string{"фантастика", "боевик"}
-	out, errs := in..ValidateUserInput(testNow)
+	out, errs := in.ValidateUserInput(testNow)
 	if len(errs) != 0 || !slices.Equal(out.Genres, in.Genres) {
 		t.Fatalf("жанры: %v, ошибки: %v", out.Genres, errs)
 	}

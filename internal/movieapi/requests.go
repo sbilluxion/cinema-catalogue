@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 
 var ErrMovieNotFound = errors.New("movie not found")
 var ErrApiKeyIsMissing = errors.New("api key is missing")
+var yearPattern = regexp.MustCompile(`^([0-9]{4})([-–—]([0-9]{4})?)?$`)
 
 type MovieSearcher struct {
 	link       string
@@ -28,6 +30,38 @@ type MovieData struct {
 	Poster   string `json:"Poster"`
 	Response string `json:"Response"`
 	Error    string `json:"Error"`
+}
+
+func matchesReleaseYear(year string, userYear int) (bool, error) {
+	matches := yearPattern.FindStringSubmatch(strings.TrimSpace(year))
+
+	if len(matches) == 0 {
+		return false, fmt.Errorf("incorrect year format: %q", year)
+	}
+
+	startYear, err := strconv.Atoi(matches[1])
+	if err != nil {
+		return false, fmt.Errorf("cannot parse start year: %w", err)
+	}
+
+	if matches[2] == "" {
+		return startYear == userYear, nil
+	}
+
+	endYear := time.Now().UTC().Year()
+
+	if matches[3] != "" {
+		endYear, err = strconv.Atoi(matches[3])
+		if err != nil {
+			return false, fmt.Errorf("cannot parse end year: %w", err)
+		}
+	}
+
+	if startYear > endYear {
+		return false, fmt.Errorf("invalid year range: %q", year)
+	}
+
+	return startYear <= userYear && userYear <= endYear, nil
 }
 
 // SetParams create new MovieSearcher object
@@ -52,7 +86,7 @@ func (searcher MovieSearcher) FindMovie(ctx context.Context, movieName string, m
 	params := url.Values{}
 	params.Set("apikey", searcher.key)
 	params.Set("t", movieName)
-	params.Set("y", strconv.Itoa(movieYear))
+	//params.Set("y", strconv.Itoa(movieYear))
 	requestLink := searcher.link + "?" + params.Encode()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestLink, nil)
 
@@ -95,15 +129,19 @@ func (searcher MovieSearcher) FindMovie(ctx context.Context, movieName string, m
 		return MovieData{}, fmt.Errorf("api error: %s", data.Error)
 	}
 
-	isCorrectAnswer := true
-
-	if !strings.EqualFold(movieName, data.Title) || strconv.Itoa(movieYear) != data.Year {
-		isCorrectAnswer = false
+	if data.Response != "True" {
+		return MovieData{}, fmt.Errorf("unexpected API response")
 	}
 
-	if isCorrectAnswer {
-		return data, nil
+	matchesYear, err := matchesReleaseYear(data.Year, movieYear)
+
+	if err != nil {
+		return MovieData{}, err
 	}
 
-	return MovieData{}, ErrMovieNotFound
+	if !strings.EqualFold(movieName, data.Title) || !matchesYear {
+		return MovieData{}, ErrMovieNotFound
+	}
+
+	return data, nil
 }

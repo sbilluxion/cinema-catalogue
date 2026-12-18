@@ -59,7 +59,7 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 		return nil, 0, err
 	}
 
-	query := `SELECT id, title, genres, year, rating, status, comment, created_at,
+	query := `SELECT ` + movieColumns + `,
 	                 COUNT(*) OVER ()
 	          FROM movies`
 	if len(where) > 0 {
@@ -81,7 +81,8 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 			rowCount int64
 		)
 		if err := rows.Scan(&m.ID, &m.Title, &m.Genres, &m.Year, &m.Rating,
-			&m.Status, &m.Comment, &m.AddedAt, &rowCount); err != nil {
+			&m.Status, &m.Comment, &m.AddedAt, &m.PosterURL,
+			&m.IsValidated, &rowCount); err != nil {
 			return nil, 0, fmt.Errorf("scan movie: %w", err)
 		}
 		m.AddedAt = m.AddedAt.UTC()
@@ -101,20 +102,22 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 // Дата добавления проставляется сервером в UTC.
 func (r *Repo) Create(ctx context.Context, in NewMovie, now time.Time) (Movie, error) {
 	m := Movie{
-		Title:   in.Title,
-		Genres:  in.Genres,
-		Year:    in.Year,
-		Rating:  in.Rating,
-		Status:  in.Status,
-		Comment: in.Comment,
-		AddedAt: now.UTC(),
+		Title:       in.Title,
+		Genres:      in.Genres,
+		Year:        in.Year,
+		Rating:      in.Rating,
+		Status:      in.Status,
+		Comment:     in.Comment,
+		AddedAt:     now.UTC(),
+		PosterURL:   in.PosterURL,
+		IsValidated: in.IsValidated,
 	}
 
 	err := r.pool.QueryRow(ctx,
-		`INSERT INTO movies (title, genres, year, rating, status, comment, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)
+		`INSERT INTO movies (title, genres, year, rating, status, comment, created_at, poster_url, is_validated)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		 RETURNING id`,
-		m.Title, m.Genres, m.Year, m.Rating, m.Status, m.Comment, m.AddedAt,
+		m.Title, m.Genres, m.Year, m.Rating, m.Status, m.Comment, m.AddedAt, m.PosterURL, m.IsValidated,
 	).Scan(&m.ID)
 	if err != nil {
 		return Movie{}, fmt.Errorf("insert movie: %w", err)
@@ -141,11 +144,11 @@ func (r *Repo) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-const movieColumns = "id, title, genres, year, rating, status, comment, created_at"
+const movieColumns = "id, title, genres, year, rating, status, comment, created_at, poster_url, is_validated"
 
 func scanMovie(row pgx.Row) (Movie, error) {
 	var m Movie
-	err := row.Scan(&m.ID, &m.Title, &m.Genres, &m.Year, &m.Rating, &m.Status, &m.Comment, &m.AddedAt)
+	err := row.Scan(&m.ID, &m.Title, &m.Genres, &m.Year, &m.Rating, &m.Status, &m.Comment, &m.AddedAt, &m.PosterURL, &m.IsValidated)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Movie{}, ErrNotFound
 	}
@@ -161,7 +164,23 @@ func (r *Repo) Get(ctx context.Context, id int64) (Movie, error) {
 }
 
 func (r *Repo) Update(ctx context.Context, id int64, in NewMovie) (Movie, error) {
-	return scanMovie(r.pool.QueryRow(ctx, `UPDATE movies SET title=$2, genres=$3, year=$4,
- rating=$5, status=$6, comment=$7 WHERE id=$1 RETURNING `+movieColumns,
-		id, in.Title, in.Genres, in.Year, in.Rating, in.Status, in.Comment))
+	return scanMovie(r.pool.QueryRow(ctx, `UPDATE movies SET
+        title=$2::text,
+        genres=$3,
+        year=$4,
+        rating=$5,
+        status=$6,
+        comment=$7,
+        poster_url=CASE
+            WHEN title=$2::text AND year=$4 THEN poster_url
+            ELSE ''
+        END,
+        is_validated=CASE
+            WHEN title=$2::text AND year=$4 THEN is_validated
+            ELSE FALSE
+        END
+        WHERE id=$1
+        RETURNING `+movieColumns,
+		id, in.Title, in.Genres, in.Year,
+		in.Rating, in.Status, in.Comment))
 }
