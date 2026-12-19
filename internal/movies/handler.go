@@ -147,16 +147,16 @@ func (h *Handler) create(c *gin.Context) {
 	if !ok {
 		return
 	}
-  
-  if !confirmed {
-    err := newMovie.ValidateFilm(c.Request.Context(), h.searcher)
 
-    if err != nil {
-        requestUserConfirmation(c, err)
-        return
-    }
-  }
-  
+	if !confirmed {
+		err := newMovie.ValidateFilm(c.Request.Context(), h.searcher)
+
+		if err != nil {
+			requestUserConfirmation(c, err)
+			return
+		}
+	}
+
 	m, err := h.repo.Create(c.Request.Context(), newMovie, now)
 
 	if err != nil {
@@ -172,17 +172,13 @@ func (h *Handler) genres(ctx *gin.Context) {
 }
 
 func (h *Handler) delete(ctx *gin.Context) {
-	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	id, ok := movieID(ctx)
 
-	if err != nil {
-		respondValidationDelete(ctx, err)
-		return
-	} else if id <= 0 {
-		respondValidationDelete(ctx, fmt.Errorf("wrong id: %d", id))
+	if !ok {
 		return
 	}
 
-	err = h.repo.Delete(ctx.Request.Context(), id)
+	err := h.repo.Delete(ctx.Request.Context(), id)
 
 	if errors.Is(err, ErrNotFound) {
 		respondNotFound(ctx)
@@ -199,13 +195,6 @@ func respondValidation(c *gin.Context, fields FieldErrors) {
 	c.JSON(http.StatusBadRequest, gin.H{
 		"error":  "validation_error",
 		"fields": fields,
-	})
-}
-
-func respondValidationDelete(ctx *gin.Context, err error) {
-	ctx.JSON(http.StatusBadRequest, gin.H{
-		"error":   "validation_error",
-		"message": err.Error(),
 	})
 }
 

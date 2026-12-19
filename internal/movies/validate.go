@@ -15,25 +15,25 @@ type FieldErrors map[string]string
 // MovieInput — тело запроса POST /api/movies.
 // Year и Rating — указатели, чтобы отличать «не передано» от 0.
 type MovieInput struct {
-	Title   string   `json:"title"`
-	Genres  []string `json:"genres"`
-	Year    *int     `json:"year"`
-	Rating  *int     `json:"rating"`
-	Status  string   `json:"status"`
-	Comment string   `json:"comment"`
-  ConfirmationStatus bool `json:"confirmed_unvalidation"`
+	Title              string   `json:"title"`
+	Genres             []string `json:"genres"`
+	Year               *int     `json:"year"`
+	Rating             *int     `json:"rating"`
+	Status             string   `json:"status"`
+	Comment            string   `json:"comment"`
+	ConfirmationStatus bool     `json:"confirmed_unvalidation"`
 }
 
 // NewMovie — уже проверенные данные для записи в БД.
 type NewMovie struct {
-	Title   string
-	Genres  []string
-	Year    int
-	Rating  *int
-	Status  string
-	Comment string
-  PosterURL   string
-  IsValidated bool
+	Title       string
+	Genres      []string
+	Year        int
+	Rating      *int
+	Status      string
+	Comment     string
+	PosterURL   string
+	IsValidated bool
 }
 
 // ValidateUserInput проверяет входные данные фильма. now — текущее время (UTC),

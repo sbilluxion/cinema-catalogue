@@ -48,6 +48,14 @@ WITH demo(title, year, genres, rating, poster_url, is_validated, days_ago) AS (
      '', FALSE, 1),
     ('Kick-Ass', 2010, ARRAY['боевик', 'комедия', 'криминал'], 7,
      'https://m.media-amazon.com/images/M/MV5BMTMzNzEzMDYxM15BMl5BanBnXkFtZTcwMTc0NTMxMw@@._V1_QL75_UX380_CR0,0,380,562_.jpg', TRUE, 0)
+    ('Twilight', 2008, ARRAY['драма', 'фэнтези', 'мелодрама'], 1,
+     'https://m.media-amazon.com/images/M/MV5BMTQ2NzUxMTAxN15BMl5BanBnXkFtZTcwMzEyMTIwMg@@._V1_QL75_UX380_CR0,0,380,562_.jpg', TRUE, 26),
+    
+    ('The Matrix', 1999, ARRAY['боевик', 'фантастика'], 10,
+     'https://m.media-amazon.com/images/M/MV5BN2NmN2VhMTQtMDNiOS00NDlhLTliMjgtODE2ZTY0ODQyNDRhXkEyXkFqcGc@._V1_QL75_UX380_CR0,4,380,562_.jpg', TRUE, 25),
+    
+    ('The Matrix Reloaded', 2003, ARRAY['боевик', 'фантастика'], 8,
+     'https://m.media-amazon.com/images/M/MV5BNjAxYjkxNjktYTU0YS00NjFhLWIyMDEtMzEzMTJjMzRkMzQ1XkEyXkFqcGc@._V1_QL75_UX380_CR0,4,380,562_.jpg', TRUE, 24),
 )
 INSERT INTO movies (title, year, genres, rating, status, comment, poster_url, is_validated, created_at)
 SELECT d.title, d.year, d.genres, d.rating,
