@@ -24,8 +24,10 @@
 .status { padding: 4px 10px; font-size: 12px; border-radius: 7px }
 .watched, .verified { background: #e2eee1; color: #286147 }
 .planned, .verification:not(.verified) { color: #884326; background: #f9e6d3 }
+.in-progress { background: #f3e2e2; color: #854544 }
 [data-theme=night] .watched, [data-theme=night] .verified { color: #b6e4bc; background: #273c34 }
 [data-theme=night] .planned, [data-theme=night] .verification:not(.verified) { color: #ffcbaa; background: #4a2d24 }
+[data-theme=night] .in-progress { color: #efb6b0; background: #482b2c }
 .status svg { width: 14px; height: 14px; stroke-width: 2.4 }
 .rating { font-size: 17px; font-weight: 800; gap: 4px }
 .rating svg { color: var(--gold); stroke-width: 1.4 }

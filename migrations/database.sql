@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS movies(
     genres TEXT[] NOT NULL,
     year INT NOT NULL CHECK(year >= 1895),
     rating INT NOT NULL CHECK(rating BETWEEN 1 AND 10),
-    status TEXT NOT NULL CHECK (status IN('watched', 'planned')),
+    status TEXT NOT NULL CHECK (status IN('watched', 'planned', 'in progress')),
     comment VARCHAR(1000) NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     poster_url TEXT NOT NULL DEFAULT '',
@@ -42,5 +42,6 @@ ALTER TABLE movies
 CREATE INDEX IF NOT EXISTS idx_movies_genres ON movies USING GIN (genres);
 CREATE INDEX IF NOT EXISTS idx_movies_status ON movies (status);
 CREATE INDEX IF NOT EXISTS idx_movies_rating ON movies (rating DESC, id DESC);
+CREATE UNIQUE INDEX idx_movies_unique_title_year ON movies (LOWER(TRIM(title)), year);
 
 COMMIT;

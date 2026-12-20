@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { BadgeCheck, Bookmark, Check, CircleDashed, Ellipsis, Film, Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { BadgeCheck, Bookmark, Check, CircleDashed, Ellipsis, Film, Pencil, Plus, Star, Trash2, Loader } from 'lucide-react';
 import type { Movie } from '../types';
 import { useDismiss } from './useDismiss';
 import './MovieInfo.css';
@@ -17,9 +17,14 @@ function Poster({ movie }: { movie: Movie }) {
 }
 
 function Status({ movie }: { movie: Movie }) {
-  return movie.status === 'watched'
-    ? <span className="status watched"><Check />Посмотрел</span>
-    : <span className="status planned"><Bookmark />В планах</span>;
+  switch (movie.status) {
+    case 'watched':
+      return <span className="status watched"><Check />Посмотрел</span>;
+    case 'in progress':
+      return <span className="status in-progress"><Loader />Смотрю</span>;
+    case 'planned':
+      return <span className="status planned"><Bookmark />В планах</span>;
+  }
 }
 
 function Rating({ movie }: { movie: Movie }) {

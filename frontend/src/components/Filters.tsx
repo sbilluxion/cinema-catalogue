@@ -12,7 +12,7 @@ interface FiltersProps {
   reset: () => void;
 }
 
-const statuses = [['all', 'Все фильмы'], ['planned', 'В планах'], ['watched', 'Посмотрел']];
+const statuses = [['all', 'Все фильмы'], ['planned', 'В планах'], ['watched', 'Посмотрел'], ['in progress', 'Смотрю']];
 const initialLimit = 7;
 
 export function Filters({ status, genres, selected, onStatus, onGenres, reset }: FiltersProps) {

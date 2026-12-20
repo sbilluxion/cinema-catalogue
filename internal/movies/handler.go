@@ -63,7 +63,7 @@ func genreFilter(query url.Values, fields FieldErrors) []string {
 
 // GET /api/movies?genre=&status=&q=&sort=
 //
-//	status — watched | planned | all (по умолчанию all)
+//	status — watched | planned | in progress | all (по умолчанию all)
 //	q      — подстрока названия, без учёта регистра (необязательно)
 //	sort   — asc | desc (по умолчанию desc, по пользовательской оценке)
 //
@@ -76,10 +76,10 @@ func (h *Handler) list(c *gin.Context) {
 	switch s := c.DefaultQuery("status", "all"); s {
 	case "all":
 		// без фильтра по статусу
-	case StatusWatched, StatusPlanned:
+	case StatusWatched, StatusPlanned, StatusInProgress:
 		p.Status = s
 	default:
-		fields["status"] = "допустимые значения: all, watched, planned"
+		fields["status"] = "допустимые значения: all, watched, planned, in progress"
 	}
 
 	q := strings.TrimSpace(c.Query("q"))
@@ -160,6 +160,11 @@ func (h *Handler) create(c *gin.Context) {
 	m, err := h.repo.Create(c.Request.Context(), newMovie, now)
 
 	if err != nil {
+		if errors.Is(err, ErrAlreadyExists) {
+			respondAlreadyExists(c)
+			return
+		}
+
 		respondInternal(c, err)
 		return
 	}
@@ -214,6 +219,13 @@ func respondNotFound(ctx *gin.Context) {
 	})
 }
 
+func respondAlreadyExists(ctx *gin.Context) {
+	ctx.JSON(http.StatusConflict, gin.H{
+		"error":   "already_exists",
+		"message": "фильм уже существует",
+	})
+}
+
 func movieID(c *gin.Context) (int64, bool) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 
@@ -229,6 +241,8 @@ func respondMovie(c *gin.Context, m Movie, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		respondNotFound(c)
+	case errors.Is(err, ErrAlreadyExists):
+		respondAlreadyExists(c)
 	case err != nil:
 		respondInternal(c, err)
 	default:

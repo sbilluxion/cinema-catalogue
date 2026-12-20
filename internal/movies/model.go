@@ -9,8 +9,9 @@ import (
 
 // Статусы фильма. В API и в БД хранятся английские коды.
 const (
-	StatusWatched = "watched" // посмотрел
-	StatusPlanned = "planned" // запланировал
+	StatusWatched    = "watched"     // посмотрел
+	StatusPlanned    = "planned"     // запланировал
+	StatusInProgress = "in progress" // в процессе просмотра
 )
 
 // Ограничения полей (см. terms_of_reference.md, раздел 4).
@@ -68,3 +69,4 @@ type Movie struct {
 }
 
 var ErrNotFound = errors.New("movie not found")
+var ErrAlreadyExists = errors.New("movie already in database")

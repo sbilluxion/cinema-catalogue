@@ -111,14 +111,17 @@ export function MovieForm({ movie, genres, focusComment, onClose, onSave }: Prop
             <fieldset>
               <legend>Статус</legend>
               <div className="segments">
-                {(['planned', 'watched'] as Status[]).map(value => <label key={value}>
+                {(['planned', 'in progress', 'watched'] as Status[]).map(value => <label key={value}>
                   <input type="radio" name="viewing" checked={status === value} onChange={() => {
                     setStatus(value);
                     clearError('status');
                     clearError('rating');
                     clearError('year');
                   }} />
-                  {value === 'planned' ? 'В планах' : 'Посмотрел'}
+                  {value === 'planned' ? 'В планах'
+                    : value === 'watched' ? 'Посмотрел'
+                    : 'Смотрю'
+                  }
                 </label>)}
               </div>
               {errorFor('status')}

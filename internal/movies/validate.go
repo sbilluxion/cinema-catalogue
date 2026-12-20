@@ -73,10 +73,10 @@ func (in MovieInput) ValidateUserInput(now time.Time) (NewMovie, FieldErrors) {
 	}
 
 	switch in.Status {
-	case StatusWatched, StatusPlanned:
+	case StatusWatched, StatusPlanned, StatusInProgress:
 		out.Status = in.Status
 	default:
-		errs["status"] = "допустимые значения: watched, planned"
+		errs["status"] = "допустимые значения: watched, planned, in progress"
 	}
 
 	switch {
@@ -94,7 +94,7 @@ func (in MovieInput) ValidateUserInput(now time.Time) (NewMovie, FieldErrors) {
 		}
 	}
 
-	if out.Status != StatusPlanned {
+	if out.Status == StatusWatched {
 		switch {
 		case in.Rating == nil:
 			errs["rating"] = "обязательное поле"
