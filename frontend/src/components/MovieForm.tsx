@@ -2,10 +2,12 @@ import { useId, useState, type FormEvent } from 'react';
 import { ApiError, saveMovie } from '../api';
 import type { FieldErrors, Movie, MovieInput, Status } from '../types';
 import { GenreOptions } from './GenreOptions';
+import { RatingPicker } from './RatingPicker';
 import { Modal } from './Modal';
 
 interface Props {
   movie: Movie | null;
+  focusComment: boolean;
   genres: string[];
   onClose: () => void;
   onSave: (movie: Movie) => void;
@@ -13,7 +15,7 @@ interface Props {
 
 const MAX_TITLE_LENGTH = 200;
 
-export function MovieForm({ movie, genres, onClose, onSave }: Props) {
+export function MovieForm({ movie, genres, focusComment, onClose, onSave }: Props) {
   const [title, setTitle] = useState(movie?.title ?? '');
   const [selectedGenres, setSelectedGenres] = useState(movie?.genres ?? []);
   const [year, setYear] = useState(String(movie?.year ?? new Date().getUTCFullYear()));
@@ -33,18 +35,14 @@ export function MovieForm({ movie, genres, onClose, onSave }: Props) {
   const clearError = (name: string) => setFields(current => ({ ...current, [name]: '' }));
 
   async function submit(event: FormEvent) {
-  event.preventDefault();
+    event.preventDefault();
+    if (!confirmation && !busy) await save(false);
+  }
 
-  if (confirmation || busy) return;
-
-  await save(false);
-}
-
-async function save(confirmed: boolean) {
-  if (busy) return;
-
-  setBusy(true);
-  setConfirmation('');
+  async function save(confirmed: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setConfirmation('');
     setFields({});
     setError('');
     const input: MovieInput = {
@@ -75,21 +73,32 @@ async function save(confirmed: boolean) {
   }
 
   return (
-    <Modal title={movie ? 'Редактировать фильм' : 'Новый фильм'} onClose={onClose} busy={busy}>
+    <Modal variant="form" title={movie ? 'Редактировать фильм' : 'Новый фильм'} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <fieldset disabled={busy}>
-          <label htmlFor={`${prefix}-title`}>Название</label>
-          <input id={`${prefix}-title`} autoFocus value={title}
-            onChange={event => {
-              const characters = Array.from(event.target.value);
-              setTitle(characters.slice(0, MAX_TITLE_LENGTH).join(''));
-              clearError('title');
-              setConfirmation('');
-            }}
-            aria-invalid={!!fields.title}
-            aria-describedby={fields.title ? `${errorId('title')} ${titleCountId}` : titleCountId} />
-          {errorFor('title')}
-          <small id={titleCountId} className="character-count">{titleLength}/{MAX_TITLE_LENGTH}</small>
+          <div className="form-grid">
+            <div>
+              <label htmlFor={`${prefix}-title`}>Название</label>
+              <small id={titleCountId}>{titleLength}/{MAX_TITLE_LENGTH}</small>
+              <input id={`${prefix}-title`} data-initial-focus={!focusComment} value={title}
+                onChange={event => {
+                  setTitle(Array.from(event.target.value).slice(0, MAX_TITLE_LENGTH).join(''));
+                  clearError('title');
+                  setConfirmation('');
+                }}
+                aria-invalid={!!fields.title}
+                aria-describedby={fields.title ? `${errorId('title')} ${titleCountId}` : titleCountId} />
+              {errorFor('title')}
+            </div>
+            <div>
+              <label htmlFor={`${prefix}-year`}>Год</label>
+              <input id={`${prefix}-year`} type="number" step="1" min={1895}
+                max={new Date().getUTCFullYear() + (status === 'planned' ? 2 : 0)} value={year}
+                onChange={event => { setYear(event.target.value); clearError('year'); setConfirmation(''); }}
+                aria-invalid={!!fields.year} aria-describedby={fields.year ? errorId('year') : undefined} />
+              {errorFor('year')}
+            </div>
+          </div>
           <fieldset className="genres" aria-describedby={fields.genres ? errorId('genres') : undefined}>
             <legend>Жанры</legend>
             <GenreOptions genres={genres} selected={selectedGenres} onChange={values => {
@@ -98,47 +107,37 @@ async function save(confirmed: boolean) {
             }} />
             {errorFor('genres')}
           </fieldset>
-          <div className="form-grid">
-            <div>
-              <label htmlFor={`${prefix}-status`}>Статус</label>
-              <select id={`${prefix}-status`} value={status}
-                onChange={event => {
-                  const nextStatus = event.target.value as Status;
-                  setStatus(nextStatus);
-                  clearError('status');
-                  if (nextStatus === 'planned') {
-                    setRating('');
+          <div className="viewing">
+            <fieldset>
+              <legend>Статус</legend>
+              <div className="segments">
+                {(['planned', 'watched'] as Status[]).map(value => <label key={value}>
+                  <input type="radio" name="viewing" checked={status === value} onChange={() => {
+                    setStatus(value);
+                    clearError('status');
                     clearError('rating');
-                  }
-                }}
-                aria-invalid={!!fields.status} aria-describedby={fields.status ? errorId('status') : undefined}>
-                <option value="planned">Запланировал</option>
-                <option value="watched">Посмотрел</option>
-              </select>
+                    clearError('year');
+                  }} />
+                  {value === 'planned' ? 'В планах' : 'Посмотрел'}
+                </label>)}
+              </div>
               {errorFor('status')}
-            </div>
-            <div>
-              <label htmlFor={`${prefix}-year`}>Год</label>
-              <input id={`${prefix}-year`} type="number" step="1" min={1895}
-                max={new Date().getUTCFullYear() + (status === 'planned' ? 2 : 0)} value={year}
-                onChange={event => { setYear(event.target.value); clearError('year'); setConfirmation('');}}
-                aria-invalid={!!fields.year} aria-describedby={fields.year ? errorId('year') : undefined} />
-              {errorFor('year')}
-            </div>
+            </fieldset>
             {status === 'watched' && <div>
-              <label htmlFor={`${prefix}-rating`}>Оценка · 1–10</label>
-              <input id={`${prefix}-rating`} type="number" step="1" min={1} max={10} value={rating} required
-                onChange={event => { setRating(event.target.value); clearError('rating'); }}
-                aria-invalid={!!fields.rating} aria-describedby={fields.rating ? errorId('rating') : undefined} />
+              <RatingPicker value={rating} error={fields.rating ? errorId('rating') : undefined}
+                onChange={value => { setRating(value); clearError('rating'); }} />
               {errorFor('rating')}
             </div>}
           </div>
           <label htmlFor={`${prefix}-comment`}>Комментарий</label>
-          <textarea id={`${prefix}-comment`} rows={4} maxLength={1000} value={comment}
+          <small>{comment.length}/1000</small>
+          <textarea id={`${prefix}-comment`} data-initial-focus={focusComment} rows={3} maxLength={1000} value={comment}
             onChange={event => { setComment(event.target.value); clearError('comment'); }}
             aria-invalid={!!fields.comment} aria-describedby={fields.comment ? errorId('comment') : undefined} />
           {errorFor('comment')}
-          <small className="character-count">{comment.length}/1000</small>
+          {!movie && !confirmation && <p className="hint">При сохранении проверим название и год во внешнем каталоге.</p>}
+          {movie && (title.trim() !== movie.title || Number(year) !== movie.year) && (movie.is_validated || movie.poster_url) &&
+            <p className="confirmation-message">При изменении названия или года постер и результат проверки будут сброшены.</p>}
           {error && <p role="alert" className="field-error">{error}</p>}
           {fields.body && <p className="field-error">{fields.body}</p>}
           {confirmation && (

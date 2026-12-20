@@ -55,3 +55,7 @@ export function saveMovie(input: MovieInput, id?: number): Promise<Movie> {
 export async function deleteMovie(id: number): Promise<void> {
   await request<{ deleted: boolean }>(`/movies/${id}`, { method: 'DELETE' });
 }
+
+export function getMovie(id: number, signal: AbortSignal): Promise<Movie> {
+  return request<Movie>(`/movies/${id}`, { signal });
+}
