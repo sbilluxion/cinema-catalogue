@@ -13,7 +13,7 @@ export function GenreOptions({ genres, selected, onChange }: Props) {
             onChange={event => onChange(event.target.checked
               ? [...selected, genre]
               : selected.filter(value => value !== genre))} />
-          {genre}
+          <span>{genre}</span>
         </label>
       ))}
     </div>

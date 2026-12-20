@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, deleteMovie, listGenres, listMovies } from './api';
-import { GenreOptions } from './components/GenreOptions';
+import { ArrowDownWideNarrow, ArrowUpWideNarrow, ChevronDown, Moon, Plus, Search, Sun, X } from 'lucide-react';
+import { useMovieDetails } from './useMovieDetails';
+import { Filters } from './components/Filters';
 import { Modal } from './components/Modal';
 import { MovieForm } from './components/MovieForm';
-import { MovieDetails, MovieRow } from './components/MovieInfo';
+import { MovieDetails, MovieCard } from './components/MovieInfo';
 import type { Movie } from './types';
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Не удалось загрузить данные';
@@ -20,13 +22,27 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [selected, setSelected] = useState<Movie | null>(null);
+  const details = useMovieDetails();
+  const { selected } = details;
   const [editing, setEditing] = useState<Movie | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<Movie | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [night, setNight] = useState(() => localStorage.getItem('theme') === 'night');
+  const [focusComment, setFocusComment] = useState(false);
   const requestId = useRef(0);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = night ? 'night' : 'day';
+    localStorage.setItem('theme', night ? 'night' : 'day');
+  }, [night]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(''), 4500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     const update = () => setQuery(window.location.search);
@@ -90,7 +106,6 @@ export default function App() {
   function refresh(message: string) {
     setRevision(value => value + 1);
     setNotice(message);
-    setSelected(null);
     setEditing(undefined);
   }
 
@@ -107,87 +122,83 @@ export default function App() {
     } finally { setDeletingBusy(false); }
   }
 
+  const ascending = params.get('sort') === 'asc';
+  const search = params.get('q') ?? '';
+  const themeLabel = night ? 'Включить светлую тему' : 'Включить тёмную тему';
+
   return <>
-    <header><a className="brand" href="/">КИНО<span>КАТАЛОГ</span></a></header>
-    <main>
-      <div className="intro">
-        <h1>Каталог фильмов</h1>
-        <button className="primary add" disabled={!genres.length} onClick={() => {
-          setNotice(''); setEditing(null);
-        }}>＋ Добавить фильм</button>
+    <header>
+      <div className="container topbar">
+        <a className="brand" href="/"><span>КИНО</span>Каталог</a>
+        <div className="search">
+          <Search />
+          <input aria-label="Поиск по названию" placeholder="Найти по названию" maxLength={200} value={search}
+            onChange={event => filter('q', event.target.value)} />
+          {search && <button className="icon" aria-label="Очистить поиск" onClick={() => filter('q', '')}><X /></button>}
+        </div>
+        <div className="tools">
+          <button className="icon theme" aria-label={themeLabel} title={themeLabel} onClick={() => setNight(!night)}>
+            {night ? <Sun /> : <Moon />}
+          </button>
+          <button className="add" disabled={!genres.length} onClick={() => {
+            setNotice(''); setEditing(null);
+          }} aria-label="Добавить фильм"><Plus />Добавить<span> фильм</span></button>
+        </div>
       </div>
+    </header>
+    <main className="container">
       {genreError && <p role="alert" className="load-error">
-        Жанры не загружены: {genreError}{' '}
-        <button onClick={() => setRevision(value => value + 1)}>Повторить</button>
+        Жанры не загружены. {genreError}{' '}
+        <button className="link" onClick={() => setRevision(value => value + 1)}>Повторить</button>
       </p>}
-      <section aria-label="Каталог фильмов">
-        <div className="section-title">
-          <h2>Мои фильмы <span className="count">{loading ? '…' : error ? '—' : count}</span></h2>
-          {query && <button className="reset" onClick={resetFilters}>Сбросить фильтры</button>}
-        </div>
-        <div className="filters">
-          <label className="search">Поиск по названию
-            <input placeholder="Например, Матрица" maxLength={200} value={params.get('q') ?? ''}
-              onChange={event => filter('q', event.target.value)} />
-          </label>
-          <div className="genre-filter">
-            <label htmlFor="genre-trigger">Жанры</label>
-            <button type="button" id="genre-trigger" popoverTarget="genre-picker" disabled={!genres.length}
-              title={selectedGenres.join(', ') || 'Все жанры'}>
-              <span>{selectedGenres[0] ?? 'Все жанры'}</span>
-              {selectedGenres.length > 1 && <span className="count">+{selectedGenres.length - 1}</span>}
-            </button>
-            <div id="genre-picker" popover="auto">
-              <fieldset>
-                <legend>Любой из выбранных жанров</legend>
-                <GenreOptions genres={genres} selected={selectedGenres} onChange={filterGenres} />
-              </fieldset>
-              <div className="genre-actions">
-                <button type="button" disabled={!selectedGenres.length} onClick={() => filterGenres([])}>
-                  Сбросить жанры
-                </button>
-                <button type="button" className="primary" popoverTarget="genre-picker" popoverTargetAction="hide">
-                  Готово
-                </button>
-              </div>
-            </div>
-          </div>
-          <label>Статус
-            <select value={params.get('status') ?? 'all'} onChange={event => filter('status', event.target.value)}>
-              <option value="all">Все фильмы</option>
-              <option value="watched">Посмотрел</option>
-              <option value="planned">Запланировал</option>
-            </select>
-          </label>
-          <label>Сортировка
-            <select value={params.get('sort') ?? 'desc'} onChange={event => filter('sort', event.target.value)}>
-              <option value="desc">Оценка: сначала выше</option>
-              <option value="asc">Оценка: сначала ниже</option>
-            </select>
-          </label>
-        </div>
-        {notice && <p role="status" className="notice">{notice}</p>}
-        {error ? <div role="alert" className="empty">
-          <p>{error}</p><button onClick={() => setRevision(value => value + 1)}>Повторить</button>
-          <button onClick={resetFilters}>Сбросить фильтры</button>
-        </div> : loading ? <p className="empty" role="status">Загрузка…</p>
-          : !movies.length ? <div className="empty"><h3>Фильмы не найдены</h3>
-            <p>{query ? 'Измените фильтры или добавьте фильм.' : 'Добавьте первый фильм.'}</p>
-          </div> : <ul className="movie-list">
-            {movies.map(movie => <MovieRow key={movie.id} movie={movie}
-              onOpen={() => setSelected(movie)}
-              onEdit={genres.length ? () => setEditing(movie) : undefined}
-              onDelete={() => { setDeleting(movie); setDeleteError(''); }} />)}
-          </ul>}
-      </section>
+      <div className="catalogue">
+        <h1>Мои фильмы <span className="count" aria-live="polite">{error ? '—' : loading ? '…' : count}</span></h1>
+        <Filters genres={genres} selected={selectedGenres} status={params.get('status') ?? 'all'}
+          onStatus={value => filter('status', value === 'all' ? '' : value)}
+          onGenres={filterGenres} reset={resetFilters} />
+        <label className="sort">
+          {ascending ? <ArrowUpWideNarrow /> : <ArrowDownWideNarrow />}
+          <span aria-hidden="true">По оценке {ascending ? '↑' : '↓'}</span>
+          <select aria-label="Сортировка" value={ascending ? 'asc' : 'desc'}
+            onChange={event => filter('sort', event.target.value)}>
+            <option value="desc">Оценка по убыванию</option>
+            <option value="asc">Оценка по возрастанию</option>
+          </select>
+          <ChevronDown />
+        </label>
+        <section aria-label="Каталог фильмов" aria-busy={loading}>
+          {error ? <div role="alert" className="empty">
+            <p>{error}</p><button className="primary" onClick={() => setRevision(value => value + 1)}>Повторить</button>
+            {query && <button className="link" onClick={resetFilters}>Сбросить фильтры</button>}
+          </div> : loading && !movies.length ? <p className="empty" role="status">Загрузка…</p>
+            : !movies.length ? <div className="empty"><h2>Фильмы не найдены</h2>
+              {query ? <button className="link" onClick={resetFilters}>Сбросить фильтры</button>
+                : <button className="link" disabled={!genres.length} onClick={() => setEditing(null)}>Добавить первый фильм</button>}
+            </div> : <ul className="movie-list">
+              {movies.map(movie => <MovieCard key={movie.id} movie={movie}
+                onOpen={() => details.open(movie)}
+                onEdit={genres.length ? () => setEditing(movie) : undefined}
+                onDelete={() => { setDeleting(movie); setDeleteError(''); }} />)}
+            </ul>}
+        </section>
+      </div>
     </main>
-    {editing !== undefined && <MovieForm movie={editing} genres={genres}
-      onClose={() => setEditing(undefined)} onSave={() => refresh(editing
-        ? 'Изменения сохранены' : 'Фильм добавлен. Если он не виден, проверьте фильтры.')} />}
-    {selected && <Modal title={selected.title} onClose={() => setSelected(null)}>
-      <MovieDetails movie={selected} onEdit={genres.length ? () => {
-        setEditing(selected); setSelected(null);
-      } : undefined} />
+    {notice && <div role="status" className="notice">{notice}
+      <button className="icon" aria-label="Скрыть сообщение" onClick={() => setNotice('')}><X /></button>
+    </div>}
+    {editing !== undefined && <MovieForm movie={editing} genres={genres} focusComment={focusComment}
+      onClose={() => { setEditing(undefined); setFocusComment(false); }}
+      onSave={saved => {
+        setFocusComment(false);
+        if (selected) details.setMovie(saved);
+        refresh(selected ? '' : editing ? 'Изменения сохранены' : 'Фильм добавлен');
+      }} />}
+    {details.id && !selected && editing === undefined && <Modal title="Карточка фильма" onClose={details.close}>
+      {details.error ? <p role="alert">{details.error}</p> : <p role="status">Загрузка…</p>}
+    </Modal>}
+    {selected && editing === undefined && <Modal title={selected.title} variant="details" onClose={details.close}>
+      <MovieDetails movie={selected} onEdit={genres.length ? () => setEditing(selected) : undefined}
+        onComment={() => { setFocusComment(true); setEditing(selected); }} />
     </Modal>}
     {deleting && <Modal title="Удалить фильм?" onClose={() => setDeleting(null)} busy={deletingBusy}>
       <p>«{deleting.title}» будет удалён.</p>
