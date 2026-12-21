@@ -20,9 +20,7 @@ import (
 
 // Handler — HTTP-слой эндпоинтов /api/movies.
 type Handler struct {
-	repo     *Repo
-	searcher *movieapi.MovieSearcher
-	now      func() time.Time
+	service Service
 }
 
 func NewHandler(repo *Repo, searcher *movieapi.MovieSearcher) *Handler {
@@ -111,18 +109,18 @@ func (h *Handler) list(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items, "count": count})
 }
 
-func readMovieInput(c *gin.Context, now time.Time) (NewMovie, bool, bool) {
+func readMovieInput(c *gin.Context) (MovieInput, bool) {
 	var in MovieInput
 	dec := json.NewDecoder(c.Request.Body)
 	dec.DisallowUnknownFields()
 	err := dec.Decode(&in)
 	var typeErr *json.UnmarshalTypeError
+
 	if (err != nil && !errors.As(err, &typeErr)) || dec.Decode(new(json.RawMessage)) != io.EOF {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_json", "message": "ожидается один JSON-объект с полями формы"})
-		return NewMovie{}, false, false
+		return MovieInput{}, false
 	}
 
-	data, fields := in.ValidateUserInput(now)
 	if typeErr != nil {
 		field := typeErr.Field
 
@@ -130,46 +128,43 @@ func readMovieInput(c *gin.Context, now time.Time) (NewMovie, bool, bool) {
 			field = "body"
 		}
 
-		fields[field] = "неверный тип значения"
+		respondValidation(c, FieldErrors{field: "неверный тип значения"})
+
+		return MovieInput{}, false
 	}
-	if len(fields) > 0 {
-		respondValidation(c, fields)
-		return NewMovie{}, false, false
-	}
-	return data, in.ConfirmationStatus, true
+
+	return in, true
 }
 
 // POST /api/movies
 // Ответ: 201 и созданный фильм; ошибки ввода — 400 с полями.
 func (h *Handler) create(c *gin.Context) {
-	now := h.now()
-	newMovie, confirmed, ok := readMovieInput(c, now)
+	in, ok := readMovieInput(c)
+
 	if !ok {
 		return
 	}
 
-	if !confirmed {
-		err := newMovie.ValidateFilm(c.Request.Context(), h.searcher)
-
-		if err != nil {
-			requestUserConfirmation(c, err)
-			return
-		}
-	}
-
-	m, err := h.repo.Create(c.Request.Context(), newMovie, now)
+	movie, err := h.service.Create(c.Request.Context(), in)
 
 	if err != nil {
-		if errors.Is(err, ErrAlreadyExists) {
+		var fields FieldErrors
+
+		switch {
+		case errors.As(err, &fields):
+			respondValidation(c, fields)
+		case errors.Is(err, ErrAlreadyExists):
 			respondAlreadyExists(c)
-			return
+		case errors.Is(err, errConfirmationRequired):
+			requestUserConfirmation(c, err)
+		default:
+			respondInternal(c, err)
 		}
 
-		respondInternal(c, err)
 		return
 	}
 
-	c.JSON(http.StatusCreated, m)
+	c.JSON(http.StatusCreated, movie)
 }
 
 func (h *Handler) genres(ctx *gin.Context) {
