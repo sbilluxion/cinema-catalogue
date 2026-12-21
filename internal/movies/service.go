@@ -5,10 +5,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
-var errConfirmationRequired = errors.New("require for confirmation")
+type ListInput struct {
+	Genres []string
+	Status string
+	Query  string
+	Sort   []string
+}
 
 type Repository interface {
 	List(ctx context.Context, p ListParams) ([]Movie, int, error)
@@ -68,7 +75,19 @@ func (s *Service) Create(ctx context.Context, in MovieInput) (Movie, error) {
 		err := validateFilm(ctx, s.searcher, &movie)
 
 		if err != nil {
-			return Movie{}, fmt.Errorf("%w: %w", errConfirmationRequired, err)
+			if errors.Is(err, movieapi.ErrMovieNotFound) {
+				return Movie{}, fmt.Errorf(
+					"%w: %w",
+					errMovieNotConfirmed,
+					err,
+				)
+			}
+
+			return Movie{}, fmt.Errorf(
+				"%w: %w",
+				errValidationUnavailable,
+				err,
+			)
 		}
 	}
 
@@ -81,4 +100,86 @@ func (s *Service) Create(ctx context.Context, in MovieInput) (Movie, error) {
 	return m, nil
 }
 
-func (s *Service) Update(ctx context.Context, )
+func (s *Service) Update(ctx context.Context, in MovieInput, id int64) (Movie, error) {
+	now := s.now()
+	movie, err := in.ValidateUserInput(now)
+
+	if err != nil {
+		return Movie{}, fmt.Errorf("validate movie input: %w", err)
+	}
+
+	m, err := s.repo.Update(ctx, id, movie)
+
+	if err != nil {
+		return Movie{}, fmt.Errorf("update error: %w", err)
+	}
+
+	return m, nil
+}
+
+func (s *Service) Get(ctx context.Context, id int64) (Movie, error) {
+	return s.repo.Get(ctx, id)
+}
+
+func (s *Service) Delete(ctx context.Context, id int64) error {
+	return s.repo.Delete(ctx, id)
+}
+
+func (in ListInput) validateListInput() (ListParams, error) {
+	fields := FieldErrors{}
+	p := ListParams{}
+
+	for _, value := range in.Genres {
+		if !IsValidGenre(value) {
+			fields["genres"] = "выберите жанры из списка"
+			break
+		}
+	}
+
+	p.Genres = in.Genres
+
+	switch s := in.Status; s {
+	case "all":
+		// без фильтра по статусу
+	case StatusWatched, StatusPlanned, StatusInProgress:
+		p.Status = s
+	default:
+		fields["status"] = "допустимые значения: all, watched, planned, in progress"
+	}
+
+	q := strings.TrimSpace(in.Query)
+
+	if utf8.RuneCountInString(q) > MaxQueryLen {
+		fields["q"] = fmt.Sprintf("не более %d символов", MaxQueryLen)
+	} else {
+		p.Query = q
+	}
+
+	sort, err := parseRatingSort(in.Sort)
+	if err != nil {
+		fields["sort"] = err.Error()
+	}
+	p.Sort = sort
+
+	if len(fields) > 0 {
+		return ListParams{}, fields
+	}
+
+	return p, nil
+}
+
+func (s *Service) List(ctx context.Context, in ListInput) ([]Movie, int, error) {
+	params, err := in.validateListInput()
+
+	if err != nil {
+		return []Movie{}, 0, fmt.Errorf("input validation: %w", err)
+	}
+
+	items, count, err := s.repo.List(ctx, params)
+
+	if err != nil {
+		return []Movie{}, 0, fmt.Errorf("repo list: %w", err)
+	}
+
+	return items, count, nil
+}

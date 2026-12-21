@@ -1,7 +1,6 @@
 package movies
 
 import (
-	"cinema-catalogue/internal/movieapi"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -19,7 +18,7 @@ import (
 func newTestRouter() *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	NewHandler(NewRepo(nil), &movieapi.MovieSearcher{}).Register(r.Group("/api"))
+	NewHandler(&Service{}).Register(r.Group("/api"))
 	return r
 }
 

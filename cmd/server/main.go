@@ -53,7 +53,9 @@ func main() {
 
 	router := gin.Default()
 	api := router.Group("/api")
-	movies.NewHandler(movies.NewRepo(pool), &searcher).Register(api)
+	service := movies.NewService(movies.NewRepo(pool), searcher)
+	handler := movies.NewHandler(service)
+	handler.Register(api)
 
 	router.Static("/assets", "./dist/assets")
 	router.StaticFile("/", "./dist/index.html")
