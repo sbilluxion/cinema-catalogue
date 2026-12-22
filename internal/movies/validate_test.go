@@ -97,13 +97,13 @@ func TestValidateTitle(t *testing.T) {
 	in := validInput()
 	in.Title = "   "
 
-	if _, err := in.ValidateUserInput(testNow); getFieldErrors(t, err)["title"] == "" { {
+	if _, err := in.ValidateUserInput(testNow); getFieldErrors(t, err)["title"] == "" {
 		t.Error("пустое название должно отклоняться")
 	}
 
 	in.Title = strings.Repeat("я", 201)
 
-	if _, err := in.ValidateUserInput(testNow); getFieldErrors(t, err)["title"] == "" { {
+	if _, err := in.ValidateUserInput(testNow); getFieldErrors(t, err)["title"] == "" {
 		t.Error("название длиннее 200 символов должно отклоняться")
 	}
 
@@ -123,7 +123,7 @@ func TestValidateYear(t *testing.T) {
 	}
 
 	in.Year = intPtr(2027) // текущий год 2026, для watched нельзя
-	
+
 	if _, err := in.ValidateUserInput(testNow); getFieldErrors(t, err)["year"] == "" {
 		t.Error("будущий год для watched должен отклоняться")
 	}
@@ -132,7 +132,7 @@ func TestValidateYear(t *testing.T) {
 	in.Year = intPtr(2028) // для planned допустимо до 2028
 
 	if _, err := in.ValidateUserInput(testNow); err != nil {
-		t.Errorf("год 2028 для planned должен проходить: %v", errs)
+		t.Errorf("год 2028 для planned должен проходить: %v", err)
 	}
 
 	in.Year = intPtr(2029)
@@ -146,14 +146,14 @@ func TestValidateGenres(t *testing.T) {
 	in := validInput()
 	in.Genres = []string{"фантастика", "боевик"}
 	out, err := in.ValidateUserInput(testNow)
-	
+
 	if err != nil || !slices.Equal(out.Genres, in.Genres) {
-	    t.Fatalf("жанры: %v, ошибки: %v", out.Genres, err)
+		t.Fatalf("жанры: %v, ошибки: %v", out.Genres, err)
 	}
 
 	for _, genres := range [][]string{nil, {}, {""}, {"драма", "неизвестный"}, {"драма", "драма"}} {
 		in.Genres = genres
-		if _, err := in.ValidateUserInput(testNow); getFieldErrors(t, err)["genres"] == "" { {
+		if _, err := in.ValidateUserInput(testNow); getFieldErrors(t, err)["genres"] == "" {
 			t.Errorf("ожидалась ошибка для жанров %q", genres)
 		}
 	}
@@ -163,7 +163,7 @@ func TestValidateStatus(t *testing.T) {
 	in := validInput()
 	in.Status = "maybe"
 
-	if _, errs := in.ValidateUserInput(testNow); errs["status"] == "" {
+	if _, err := in.ValidateUserInput(testNow); err == nil {
 		t.Error("недопустимый статус должен отклоняться")
 	}
 }
@@ -172,7 +172,7 @@ func TestValidateCommentLength(t *testing.T) {
 	in := validInput()
 	in.Comment = strings.Repeat("а", MaxCommentLen+1)
 
-	if _, errs := in.ValidateUserInput(testNow); errs["comment"] == "" {
+	if _, err := in.ValidateUserInput(testNow); err == nil {
 		t.Error("комментарий длиннее 1000 символов должен отклоняться")
 	}
 }

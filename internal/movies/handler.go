@@ -234,7 +234,7 @@ func respondMovie(c *gin.Context, m Movie, err error) {
 
 // requestUserConfirmation requests user confirmation to add film without confirmation
 func requestUserConfirmation(ctx *gin.Context, err error) {
-	errorType := "validation_unavailable"
+	errorType := "api_unavailable"
 	message := "Не удалось проверить существование фильма. Добавить без проверки?"
 
 	if errors.Is(err, errMovieNotConfirmed) {
