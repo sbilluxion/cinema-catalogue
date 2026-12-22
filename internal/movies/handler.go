@@ -104,7 +104,7 @@ func readMovieInput(c *gin.Context) (MovieInput, bool) {
 	}
 
 	if typeErr != nil {
-		field := typeErr.Field
+		field, _, _ := strings.Cut(typeErr.Field, ".")
 
 		if field == "" {
 			field = "body"
