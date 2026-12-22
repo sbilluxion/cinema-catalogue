@@ -1,8 +1,6 @@
 package movies
 
 import (
-	"cinema-catalogue/internal/movieapi"
-	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -12,34 +10,38 @@ import (
 // FieldErrors — ошибки валидации по именам полей (ключ — имя поля в JSON).
 type FieldErrors map[string]string
 
+func (fieldErrors FieldErrors) Error() string {
+	return "validation error"
+}
+
 // MovieInput — тело запроса POST /api/movies.
 // Year и Rating — указатели, чтобы отличать «не передано» от 0.
 type MovieInput struct {
-	Title   string   `json:"title"`
-	Genres  []string `json:"genres"`
-	Year    *int     `json:"year"`
-	Rating  *int     `json:"rating"`
-	Status  string   `json:"status"`
-	Comment string   `json:"comment"`
-  ConfirmationStatus bool `json:"confirmed_unvalidation"`
+	Title              string   `json:"title"`
+	Genres             []string `json:"genres"`
+	Year               *int     `json:"year"`
+	Rating             *int     `json:"rating"`
+	Status             string   `json:"status"`
+	Comment            string   `json:"comment"`
+	ConfirmationStatus bool     `json:"confirmed_unvalidation"`
 }
 
 // NewMovie — уже проверенные данные для записи в БД.
 type NewMovie struct {
-	Title   string
-	Genres  []string
-	Year    int
-	Rating  *int
-	Status  string
-	Comment string
-  PosterURL   string
-  IsValidated bool
+	Title       string
+	Genres      []string
+	Year        int
+	Rating      *int
+	Status      string
+	Comment     string
+	PosterURL   string
+	IsValidated bool
 }
 
 // ValidateUserInput проверяет входные данные фильма. now — текущее время (UTC),
 // от него зависит максимальный год. Возвращает либо данные для записи,
 // либо ошибки по полям (пустой набор ошибок означает успех).
-func (in MovieInput) ValidateUserInput(now time.Time) (NewMovie, FieldErrors) {
+func (in MovieInput) ValidateUserInput(now time.Time) (NewMovie, error) {
 	errs := FieldErrors{}
 	out := NewMovie{}
 
@@ -73,10 +75,10 @@ func (in MovieInput) ValidateUserInput(now time.Time) (NewMovie, FieldErrors) {
 	}
 
 	switch in.Status {
-	case StatusWatched, StatusPlanned:
+	case StatusWatched, StatusPlanned, StatusInProgress:
 		out.Status = in.Status
 	default:
-		errs["status"] = "допустимые значения: watched, planned"
+		errs["status"] = "допустимые значения: watched, planned, in progress"
 	}
 
 	switch {
@@ -94,7 +96,7 @@ func (in MovieInput) ValidateUserInput(now time.Time) (NewMovie, FieldErrors) {
 		}
 	}
 
-	if out.Status != StatusPlanned {
+	if out.Status == StatusWatched {
 		switch {
 		case in.Rating == nil:
 			errs["rating"] = "обязательное поле"
@@ -112,25 +114,9 @@ func (in MovieInput) ValidateUserInput(now time.Time) (NewMovie, FieldErrors) {
 		out.Comment = comment
 	}
 
-	return out, errs
-}
-
-// ValidateFilm update movieData with api validated fields
-func (movieData *NewMovie) ValidateFilm(ctx context.Context, searcher *movieapi.MovieSearcher) error {
-	foundData, err := searcher.FindMovie(ctx, movieData.Title, movieData.Year)
-	movieData.PosterURL = ""
-
-	if err != nil {
-		movieData.IsValidated = false
-		return fmt.Errorf("cannot validate film: %w", err)
+	if len(errs) > 0 {
+		return NewMovie{}, errs
 	}
 
-	movieData.Title = foundData.Title
-	movieData.IsValidated = true
-
-	if foundData.Poster != "N/A" {
-		movieData.PosterURL = foundData.Poster
-	}
-
-	return nil
+	return out, nil
 }

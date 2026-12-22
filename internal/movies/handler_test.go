@@ -19,7 +19,9 @@ import (
 func newTestRouter() *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	NewHandler(NewRepo(nil), &movieapi.MovieSearcher{}).Register(r.Group("/api"))
+	searcher := &movieapi.MovieSearcher{}
+	service := NewService(nil, searcher)
+	NewHandler(service).Register(r.Group("/api"))
 	return r
 }
 
@@ -203,21 +205,21 @@ func TestGenreFilter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fields := FieldErrors{}
-		if got := genreFilter(query, fields); !slices.Equal(got, tc.want) || len(fields) != 0 {
-			t.Errorf("%s: жанры %v, ошибки %v", tc.query, got, fields)
+
+		if got := parseGenres(query); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: жанры %v, ожидалось %v", tc.query, got, tc.want)
 		}
 	}
 }
 
 func TestListRejectsInvalidSecondGenre(t *testing.T) {
 	router := newTestRouter()
-	for key, query := range map[string]string{
+	for _, query := range map[string]string{
 		"genre":  "genre=драма&genre=нет",
 		"genres": "genres=драма,нет",
 	} {
 		rec := doRequest(t, router, http.MethodGet, "/api/movies?"+query, "")
-		if rec.Code != http.StatusBadRequest || fieldErrors(t, rec)[key] == "" {
+		if rec.Code != http.StatusBadRequest || fieldErrors(t, rec)["genres"] == "" {
 			t.Errorf("%s: %d %s", query, rec.Code, rec.Body)
 		}
 	}

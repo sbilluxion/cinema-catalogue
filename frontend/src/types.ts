@@ -1,4 +1,4 @@
-export type Status = 'watched' | 'planned';
+export type Status = 'watched' | 'in progress' | 'planned';
 
 export interface Movie {
   id: number;

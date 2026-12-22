@@ -9,8 +9,9 @@ import (
 
 // Статусы фильма. В API и в БД хранятся английские коды.
 const (
-	StatusWatched = "watched" // посмотрел
-	StatusPlanned = "planned" // запланировал
+	StatusWatched    = "watched"     // посмотрел
+	StatusPlanned    = "planned"     // запланировал
+	StatusInProgress = "in progress" // в процессе просмотра
 )
 
 // Ограничения полей (см. terms_of_reference.md, раздел 4).
@@ -55,16 +56,17 @@ func IsValidGenre(g string) bool {
 
 // Movie — фильм в ответах API.
 type Movie struct {
-	ID      int64     `json:"id"`
-	Title   string    `json:"title"`
-	Genres  []string  `json:"genres"`
-	Year    int       `json:"year"`
-	Rating  *int      `json:"rating"`
-	Status  string    `json:"status"`
-	Comment string    `json:"comment"`
-	AddedAt time.Time `json:"created_at"`
-  PosterURL   string `json:"poster_url"`
-  IsValidated bool   `json:"is_validated"`
+	ID          int64     `json:"id"`
+	Title       string    `json:"title"`
+	Genres      []string  `json:"genres"`
+	Year        int       `json:"year"`
+	Rating      *int      `json:"rating"`
+	Status      string    `json:"status"`
+	Comment     string    `json:"comment"`
+	AddedAt     time.Time `json:"created_at"`
+	PosterURL   string    `json:"poster_url"`
+	IsValidated bool      `json:"is_validated"`
 }
 
 var ErrNotFound = errors.New("movie not found")
+var ErrAlreadyExists = errors.New("movie already in database")

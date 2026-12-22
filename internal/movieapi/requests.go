@@ -86,7 +86,6 @@ func (searcher MovieSearcher) FindMovie(ctx context.Context, movieName string, m
 	params := url.Values{}
 	params.Set("apikey", searcher.key)
 	params.Set("t", movieName)
-	//params.Set("y", strconv.Itoa(movieYear))
 	requestLink := searcher.link + "?" + params.Encode()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestLink, nil)
 

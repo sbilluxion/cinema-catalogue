@@ -8,8 +8,17 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+func isDublicateMovie(err error) bool {
+	var pgErr *pgconn.PgError
+
+	return errors.As(err, &pgErr) &&
+		pgErr.Code == "23505" &&
+		pgErr.ConstraintName == "idx_movies_unique_title_year"
+}
 
 // Repo — доступ к таблице movies. Все значения от пользователя передаются
 // параметрами ($1, $2, ...), в SQL-строку подставляются только свои константы.
@@ -119,6 +128,11 @@ func (r *Repo) Create(ctx context.Context, in NewMovie, now time.Time) (Movie, e
 		 RETURNING id`,
 		m.Title, m.Genres, m.Year, m.Rating, m.Status, m.Comment, m.AddedAt, m.PosterURL, m.IsValidated,
 	).Scan(&m.ID)
+
+	if isDublicateMovie(err) {
+		return Movie{}, ErrAlreadyExists
+	}
+
 	if err != nil {
 		return Movie{}, fmt.Errorf("insert movie: %w", err)
 	}

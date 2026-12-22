@@ -1,10 +1,8 @@
 package movies
 
 import (
-	"cinema-catalogue/internal/movieapi"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -12,21 +10,22 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
-	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 )
 
+var (
+	errValidationUnavailable = errors.New("validation unavailable")
+	errMovieNotConfirmed     = errors.New("movie not confirmed")
+)
+
 // Handler — HTTP-слой эндпоинтов /api/movies.
 type Handler struct {
-	repo     *Repo
-	searcher *movieapi.MovieSearcher
-	now      func() time.Time
+	service *Service
 }
 
-func NewHandler(repo *Repo, searcher *movieapi.MovieSearcher) *Handler {
-	return &Handler{repo: repo, searcher: searcher, now: func() time.Time { return time.Now().UTC() }}
+func NewHandler(service *Service) *Handler {
+	return &Handler{service: service}
 }
 
 // Register подключает маршруты к группе (например, /api).
@@ -39,7 +38,7 @@ func (h *Handler) Register(rg *gin.RouterGroup) {
 	rg.DELETE("/movies/:id", h.delete)
 }
 
-func genreFilter(query url.Values, fields FieldErrors) []string {
+func parseGenres(query url.Values) []string {
 	var genres []string
 	for _, key := range []string{"genre", "genres"} {
 		for _, value := range query[key] {
@@ -48,10 +47,7 @@ func genreFilter(query url.Values, fields FieldErrors) []string {
 			}
 			for _, part := range strings.Split(value, ",") {
 				genre := strings.TrimSpace(part)
-				if !IsValidGenre(genre) {
-					fields[key] = "выберите жанры из списка"
-					continue
-				}
+
 				if !slices.Contains(genres, genre) {
 					genres = append(genres, genre)
 				}
@@ -63,47 +59,31 @@ func genreFilter(query url.Values, fields FieldErrors) []string {
 
 // GET /api/movies?genre=&status=&q=&sort=
 //
-//	status — watched | planned | all (по умолчанию all)
+//	status — watched | planned | in progress | all (по умолчанию all)
 //	q      — подстрока названия, без учёта регистра (необязательно)
 //	sort   — asc | desc (по умолчанию desc, по пользовательской оценке)
 //
 // Ответ: {"items": [...], "count": N}, где count — число фильмов в выборке.
 func (h *Handler) list(c *gin.Context) {
-	fields := FieldErrors{}
 	query := c.Request.URL.Query()
-	p := ListParams{Genres: genreFilter(query, fields)}
 
-	switch s := c.DefaultQuery("status", "all"); s {
-	case "all":
-		// без фильтра по статусу
-	case StatusWatched, StatusPlanned:
-		p.Status = s
-	default:
-		fields["status"] = "допустимые значения: all, watched, planned"
+	input := ListInput{
+		Genres: parseGenres(query),
+		Status: c.DefaultQuery("status", "all"),
+		Query:  c.Query("q"),
+		Sort:   query["sort"],
 	}
 
-	q := strings.TrimSpace(c.Query("q"))
-
-	if utf8.RuneCountInString(q) > MaxQueryLen {
-		fields["q"] = fmt.Sprintf("не более %d символов", MaxQueryLen)
-	} else {
-		p.Query = q
-	}
-
-	sort, err := parseRatingSort(query["sort"])
-	if err != nil {
-		fields["sort"] = err.Error()
-	}
-	p.Sort = sort
-
-	if len(fields) > 0 {
-		respondValidation(c, fields)
-		return
-	}
-
-	items, count, err := h.repo.List(c.Request.Context(), p)
+	items, count, err := h.service.List(c.Request.Context(), input)
 
 	if err != nil {
+		var fields FieldErrors
+
+		if errors.As(err, &fields) {
+			respondValidation(c, fields)
+			return
+		}
+
 		respondInternal(c, err)
 		return
 	}
@@ -111,60 +91,63 @@ func (h *Handler) list(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items, "count": count})
 }
 
-func readMovieInput(c *gin.Context, now time.Time) (NewMovie, bool, bool) {
+func readMovieInput(c *gin.Context) (MovieInput, bool) {
 	var in MovieInput
 	dec := json.NewDecoder(c.Request.Body)
 	dec.DisallowUnknownFields()
 	err := dec.Decode(&in)
 	var typeErr *json.UnmarshalTypeError
+
 	if (err != nil && !errors.As(err, &typeErr)) || dec.Decode(new(json.RawMessage)) != io.EOF {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_json", "message": "ожидается один JSON-объект с полями формы"})
-		return NewMovie{}, false, false
+		return MovieInput{}, false
 	}
 
-	data, fields := in.ValidateUserInput(now)
 	if typeErr != nil {
-		field := typeErr.Field
+		field, _, _ := strings.Cut(typeErr.Field, ".")
 
 		if field == "" {
 			field = "body"
 		}
 
-		fields[field] = "неверный тип значения"
+		respondValidation(c, FieldErrors{field: "неверный тип значения"})
+
+		return MovieInput{}, false
 	}
-	if len(fields) > 0 {
-		respondValidation(c, fields)
-		return NewMovie{}, false, false
-	}
-	return data, in.ConfirmationStatus, true
+
+	return in, true
 }
 
 // POST /api/movies
 // Ответ: 201 и созданный фильм; ошибки ввода — 400 с полями.
 func (h *Handler) create(c *gin.Context) {
-	now := h.now()
-	newMovie, confirmed, ok := readMovieInput(c, now)
+	in, ok := readMovieInput(c)
+
 	if !ok {
 		return
 	}
-  
-  if !confirmed {
-    err := newMovie.ValidateFilm(c.Request.Context(), h.searcher)
 
-    if err != nil {
-        requestUserConfirmation(c, err)
-        return
-    }
-  }
-  
-	m, err := h.repo.Create(c.Request.Context(), newMovie, now)
+	movie, err := h.service.Create(c.Request.Context(), in)
 
 	if err != nil {
-		respondInternal(c, err)
+		var fields FieldErrors
+
+		switch {
+		case errors.As(err, &fields):
+			respondValidation(c, fields)
+		case errors.Is(err, ErrAlreadyExists):
+			respondAlreadyExists(c)
+		case errors.Is(err, errMovieNotConfirmed),
+			errors.Is(err, errValidationUnavailable):
+			requestUserConfirmation(c, err)
+		default:
+			respondInternal(c, err)
+		}
+
 		return
 	}
 
-	c.JSON(http.StatusCreated, m)
+	c.JSON(http.StatusCreated, movie)
 }
 
 func (h *Handler) genres(ctx *gin.Context) {
@@ -172,17 +155,13 @@ func (h *Handler) genres(ctx *gin.Context) {
 }
 
 func (h *Handler) delete(ctx *gin.Context) {
-	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	id, ok := movieID(ctx)
 
-	if err != nil {
-		respondValidationDelete(ctx, err)
-		return
-	} else if id <= 0 {
-		respondValidationDelete(ctx, fmt.Errorf("wrong id: %d", id))
+	if !ok {
 		return
 	}
 
-	err = h.repo.Delete(ctx.Request.Context(), id)
+	err := h.service.Delete(ctx.Request.Context(), id)
 
 	if errors.Is(err, ErrNotFound) {
 		respondNotFound(ctx)
@@ -202,13 +181,6 @@ func respondValidation(c *gin.Context, fields FieldErrors) {
 	})
 }
 
-func respondValidationDelete(ctx *gin.Context, err error) {
-	ctx.JSON(http.StatusBadRequest, gin.H{
-		"error":   "validation_error",
-		"message": err.Error(),
-	})
-}
-
 func respondInternal(c *gin.Context, err error) {
 	// Детали ошибки — только в лог; клиенту не отдаём внутренности БД.
 	log.Printf("movies: %v", err)
@@ -225,6 +197,13 @@ func respondNotFound(ctx *gin.Context) {
 	})
 }
 
+func respondAlreadyExists(ctx *gin.Context) {
+	ctx.JSON(http.StatusConflict, gin.H{
+		"error":   "already_exists",
+		"message": "фильм уже существует",
+	})
+}
+
 func movieID(c *gin.Context) (int64, bool) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 
@@ -237,9 +216,15 @@ func movieID(c *gin.Context) (int64, bool) {
 }
 
 func respondMovie(c *gin.Context, m Movie, err error) {
+	var fields FieldErrors
+
 	switch {
 	case errors.Is(err, ErrNotFound):
 		respondNotFound(c)
+	case errors.Is(err, ErrAlreadyExists):
+		respondAlreadyExists(c)
+	case errors.As(err, &fields):
+		respondValidation(c, fields)
 	case err != nil:
 		respondInternal(c, err)
 	default:
@@ -252,8 +237,8 @@ func requestUserConfirmation(ctx *gin.Context, err error) {
 	errorType := "api_unavailable"
 	message := "Не удалось проверить существование фильма. Добавить без проверки?"
 
-	if errors.Is(err, movieapi.ErrMovieNotFound) {
-		errorType = "not_found"
+	if errors.Is(err, errMovieNotConfirmed) {
+		errorType = "not_confirmed"
 		message = "Не удалось подтвердить существование такого фильма. Вы уверены, что хотите его добавить?"
 	}
 
@@ -270,7 +255,7 @@ func (h *Handler) getMovie(c *gin.Context) {
 		return
 	}
 
-	m, err := h.repo.Get(c.Request.Context(), id)
+	m, err := h.service.Get(c.Request.Context(), id)
 	respondMovie(c, m, err)
 }
 
@@ -281,11 +266,14 @@ func (h *Handler) updateMovie(c *gin.Context) {
 	if !ok {
 		return
 	}
-	data, _, ok := readMovieInput(c, h.now())
+
+	input, ok := readMovieInput(c)
+
 	if !ok {
 		return
 	}
 
-	m, err := h.repo.Update(c.Request.Context(), id, data)
+	m, err := h.service.Update(c.Request.Context(), input, id)
+
 	respondMovie(c, m, err)
 }
