@@ -36,8 +36,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export function listMovies(query: string, signal?: AbortSignal): Promise<MovieList> {
-  return request<MovieList>(`/movies${query}`, { signal });
+export function listMovies(query: string, page: number, signal?: AbortSignal): Promise<MovieList> {
+  const params = new URLSearchParams(query);
+  params.set('page', String(page));
+  return request<MovieList>(`/movies?${params}`, { signal });
 }
 
 export async function listGenres(signal?: AbortSignal): Promise<string[]> {

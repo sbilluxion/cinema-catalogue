@@ -58,7 +58,7 @@ export function MovieForm({ movie, genres, focusComment, onClose, onSave }: Prop
       if (
         failure instanceof ApiError &&
         failure.status === 409 &&
-        (failure.code === 'api_unavailable' || failure.code === 'not_found') &&
+        (failure.code === 'api_unavailable' || failure.code === 'not_confirmed') &&
         movie === null
       ) {
         setConfirmation(failure.message);

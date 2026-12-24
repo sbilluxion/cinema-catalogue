@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { ApiError, deleteMovie, listGenres, listMovies } from './api';
+import { useEffect, useState } from 'react';
+import { deleteMovie, listGenres } from './api';
 import { ArrowDownWideNarrow, ArrowUpWideNarrow, ChevronDown, Moon, Plus, Search, Sun, X } from 'lucide-react';
 import { useMovieDetails } from './useMovieDetails';
+import { useMovieList } from './useMovieList';
 import { Filters } from './components/Filters';
 import { Modal } from './components/Modal';
 import { MovieForm } from './components/MovieForm';
@@ -15,13 +16,10 @@ export default function App() {
   const params = new URLSearchParams(query);
   const selectedGenres = [...new Set([...params.getAll('genre'), ...params.getAll('genres')]
     .flatMap(value => value.split(',')).map(value => value.trim()).filter(Boolean))];
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [count, setCount] = useState(0);
   const [genres, setGenres] = useState<string[]>([]);
   const [genreError, setGenreError] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const { movies, count, loading, error, hasMore, loadMore, loadingMore, moreError } = useMovieList(query, revision);
   const details = useMovieDetails();
   const { selected } = details;
   const [editing, setEditing] = useState<Movie | null | undefined>(undefined);
@@ -31,7 +29,6 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [night, setNight] = useState(() => localStorage.getItem('theme') === 'night');
   const [focusComment, setFocusComment] = useState(false);
-  const requestId = useRef(0);
 
   useEffect(() => {
     document.documentElement.dataset.theme = night ? 'night' : 'day';
@@ -58,24 +55,6 @@ export default function App() {
     });
     return () => controller.abort();
   }, [revision]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const id = ++requestId.current;
-    setLoading(true);
-    setError('');
-    listMovies(query, controller.signal).then(result => {
-      if (id !== requestId.current) return;
-      setMovies(result.items);
-      setCount(result.count);
-    }).catch(failure => {
-      if (failure.name !== 'AbortError' && id === requestId.current) {
-        const details = failure instanceof ApiError ? Object.values(failure.fields).join('; ') : '';
-        setError(details || errorMessage(failure));
-      }
-    }).finally(() => { if (id === requestId.current) setLoading(false); });
-    return () => controller.abort();
-  }, [query, revision]);
 
   function applyFilters(next: URLSearchParams) {
     const search = next.size ? `?${next}` : '';
@@ -180,6 +159,13 @@ export default function App() {
                 onEdit={genres.length ? () => setEditing(movie) : undefined}
                 onDelete={() => { setDeleting(movie); setDeleteError(''); }} />)}
             </ul>}
+          {hasMore && <div className="load-more">
+            <p aria-live="polite">Показано {movies.length} из {count}</p>
+            {moreError && <p className="field-error" role="alert">{moreError}</p>}
+            <button className="primary" onClick={loadMore} disabled={loadingMore}>
+              {loadingMore ? 'Загрузка…' : moreError ? 'Повторить' : 'Показать ещё'} <ChevronDown />
+            </button>
+          </div>}
         </section>
       </div>
     </main>
