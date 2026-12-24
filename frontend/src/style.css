@@ -118,6 +118,7 @@ aside fieldset { position: relative }
 .mobile-filters, .show-results { display: none }
 section { grid-area: movies; min-width: 0 }
 section[aria-busy=true] .movie-list { opacity: .6; transition: opacity .2s .15s }
+.load-more { display: grid; justify-items: center; gap: 12px; margin-top: 34px; color: var(--subtle); font-size: 14px; text-align: center }
 .empty { display: grid; justify-items: center; align-content: center; min-height: 270px; gap: 16px }
 .load-error, .confirmation-message { background: var(--hover); padding: 14px; border-radius: 10px; margin-top: 16px; font-size: 14px }
 .notice { position: fixed; z-index: 3; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--surface); border-radius: 12px; padding: 8px 10px 8px 22px; display: flex; gap: 15px; align-items: center; box-shadow: var(--shadow); width: max-content; max-width: 95vw }

@@ -5,16 +5,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
+
+const pageSize = 20
 
 type ListInput struct {
 	Genres []string
 	Status string
 	Query  string
 	Sort   []string
+	Page   []string
 }
 
 type Repository interface {
@@ -127,7 +131,21 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 
 func (in ListInput) validateListInput() (ListParams, error) {
 	fields := FieldErrors{}
-	p := ListParams{}
+	p := ListParams{Limit: pageSize}
+
+	switch len(in.Page) {
+	case 0:
+		// Без параметра page выдаём первую страницу.
+	case 1:
+		page, err := strconv.ParseUint(in.Page[0], 10, 32)
+		if err != nil || page == 0 {
+			fields["page"] = "ожидается положительное целое число"
+		} else {
+			p.Offset = (int64(page) - 1) * pageSize
+		}
+	default:
+		fields["page"] = "укажите параметр page только один раз"
+	}
 
 	for _, value := range in.Genres {
 		if !IsValidGenre(value) {
