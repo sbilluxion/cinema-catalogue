@@ -57,13 +57,14 @@ func parseGenres(query url.Values) []string {
 	return genres
 }
 
-// GET /api/movies?genre=&status=&q=&sort=
+// GET /api/movies?genre=&status=&q=&sort=&page=1
 //
 //	status — watched | planned | in progress | all (по умолчанию all)
 //	q      — подстрока названия, без учёта регистра (необязательно)
 //	sort   — asc | desc (по умолчанию desc, по пользовательской оценке)
+//	page   — номер страницы от 1 (по умолчанию 1)
 //
-// Ответ: {"items": [...], "count": N}, где count — число фильмов в выборке.
+// Ответ: {"items": [...], "count": N}, где count — число фильмов на всех страницах выборки.
 func (h *Handler) list(c *gin.Context) {
 	query := c.Request.URL.Query()
 
@@ -72,6 +73,7 @@ func (h *Handler) list(c *gin.Context) {
 		Status: c.DefaultQuery("status", "all"),
 		Query:  c.Query("q"),
 		Sort:   query["sort"],
+		Page:   query["page"],
 	}
 
 	items, count, err := h.service.List(c.Request.Context(), input)

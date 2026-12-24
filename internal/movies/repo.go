@@ -36,14 +36,14 @@ type ListParams struct {
 	Status string // "" — все статусы
 	Query  string // "" — без поиска по названию
 	Sort   RatingSort
+	Limit  int
+	Offset int64
 }
 
 // likeEscaper экранирует символы LIKE, чтобы ввод "%" и "_" искался буквально.
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
-// List возвращает фильмы выборки, отсортированные по пользовательской оценке,
-// и количество фильмов в этой выборке (после фильтров). Фильтрация, поиск и
-// сортировка выполняются в SQL.
+// List возвращает одну страницу и общее число фильмов после фильтрации.
 func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 	var (
 		where []string
@@ -68,15 +68,14 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 		return nil, 0, err
 	}
 
-	query := `SELECT ` + movieColumns + `,
-	                 COUNT(*) OVER ()
-	          FROM movies`
+	from := " FROM movies"
 	if len(where) > 0 {
-		query += " WHERE " + strings.Join(where, " AND ")
+		from += " WHERE " + strings.Join(where, " AND ")
 	}
-	query += " ORDER BY " + order
+	query := "SELECT " + movieColumns + ", COUNT(*) OVER ()" + from +
+		" ORDER BY " + order + fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
 
-	rows, err := r.pool.Query(ctx, query, args...)
+	rows, err := r.pool.Query(ctx, query, append(args, p.Limit, p.Offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list movies: %w", err)
 	}
@@ -102,8 +101,12 @@ func (r *Repo) List(ctx context.Context, p ListParams) ([]Movie, int, error) {
 		return nil, 0, fmt.Errorf("iterate movies: %w", err)
 	}
 
-	// COUNT(*) OVER () возвращает количество строк в каждой строке результата;
-	// при пустой выборке строк нет, и счётчик правильно равен 0.
+	// За последней страницей нет строки, из которой можно прочитать COUNT(*) OVER ().
+	if len(items) == 0 && p.Offset > 0 {
+		if err := r.pool.QueryRow(ctx, "SELECT COUNT(*)"+from, args...).Scan(&total); err != nil {
+			return nil, 0, fmt.Errorf("count movies: %w", err)
+		}
+	}
 	return items, total, nil
 }
 
