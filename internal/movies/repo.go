@@ -1,6 +1,7 @@
 package movies
 
 import (
+	"cinema-catalogue/internal/database/db"
 	"context"
 	"errors"
 	"fmt"
@@ -23,7 +24,7 @@ func isDublicateMovie(err error) bool {
 // Repo — доступ к таблице movies. Все значения от пользователя передаются
 // параметрами ($1, $2, ...), в SQL-строку подставляются только свои константы.
 type Repo struct {
-	pool *pgxpool.Pool
+	queries *db.Queries
 }
 
 func NewRepo(pool *pgxpool.Pool) *Repo {
